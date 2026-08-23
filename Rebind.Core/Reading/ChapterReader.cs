@@ -57,6 +57,13 @@ public class ChapterReader
                 continue;
             }
 
+            var headingBlocks = RecogniseHeading(element);
+            if (headingBlocks is not null)
+            {
+                blocks.AddRange(headingBlocks);
+                continue;
+            }
+
             blocks.Add(new Paragraph(element.InnerHtml));
         }
 
@@ -93,12 +100,36 @@ public class ChapterReader
         return string.Join(" ", parts);
     }
 
-    // Normalises heading text
-    private static string CleanHeadingText(IElement element)
+    // Recognises a heading by two signals; a semantic <h1>-<h6> or a <p>, class maps to a level    
+    private static List<Block>? RecogniseHeading(IElement element)
     {
-        var text = element.TextContent.Replace('\u00A0', ' ');
-        var parts = text.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries);
-        return string.Join(" ", parts);
+        int? level = null;
+
+        var tag = element.TagName;
+
+        // semantic heading. TagName is uppercase ("H2").
+        if (tag.Length == 2 && tag[0] == 'H' && tag[1] is >= '1' and <= '6')
+        {
+            level = tag[1] - '0';
+        }
+        // classed <p>. First class that maps wins.
+        else if (tag == "P")
+        {
+            foreach (var cls in element.ClassList)
+            {
+                if (HeadingClassLevels.TryGetValue(cls, out var mapped))
+                {
+                    level = mapped;
+                    break;
+                }
+            }
+        }
+
+        if (level is null)
+            return null;
+
+        // TEMP: check detection works before adding text extraction
+        return new List<Block> { new Heading(level.Value, "PLACEHOLDER") };
     }
 
 }

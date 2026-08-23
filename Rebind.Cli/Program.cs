@@ -52,11 +52,13 @@ if (dropped.Count > 0)
 
 // Slice one test - read first kept chapter, see what comes out
 var chapterReader = new ChapterReader(archive);
-var firstChapter = chapterReader.Read(kept[1]);
+var target = kept.First(e => e.Path.Contains("chapter012"));
+var firstChapter = chapterReader.Read(target);
 
 Console.WriteLine($"\nFirst chapter: {firstChapter.Title ?? "(no title)"}");
 Console.WriteLine($"Blocks: {firstChapter.Content.Count}");
 
+/*
 // Show block types so recogniser output is visible, not just paragraphs.
 foreach (var block in firstChapter.Content.Take(4))
 {
@@ -64,6 +66,9 @@ foreach (var block in firstChapter.Content.Take(4))
     {
         case BookImage image:
             Console.WriteLine($"\n  [BookImage] src={image.Source} alt={image.Alt ?? "(none)"}");
+            break;
+        case Heading heading:
+            Console.WriteLine($"\n  [Heading L{heading.Level}] {heading.Text}");
             break;
         case Paragraph paragraph:
             Console.WriteLine($"\n  [Paragraph] {paragraph.Html}");
@@ -73,4 +78,11 @@ foreach (var block in firstChapter.Content.Take(4))
             break;
     }
 }
+*/
 
+var headings = firstChapter.Content.OfType<Heading>().ToList();
+Console.WriteLine($"Headings found: {headings.Count}");
+foreach (var heading in headings)
+{
+    Console.WriteLine($"\n  [Heading L{heading.Level}] {heading.Text}");
+}
