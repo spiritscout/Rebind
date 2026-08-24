@@ -127,9 +127,12 @@ public class ChapterReader
 
         if (level is null)
             return null;
+        
+        var text = CleanHeadingText(element);
+        if (string.IsNullOrEmpty(text))
+            return null;
 
-        // TEMP: check detection works before adding text extraction
-        return new List<Block> { new Heading(level.Value, "PLACEHOLDER") };
+        return new List<Block> { new Heading(level.Value, text) };
     }
 
 }

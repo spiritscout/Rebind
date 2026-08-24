@@ -50,16 +50,13 @@ if (dropped.Count > 0)
     }
 }
 
-// Slice one test - read first kept chapter, see what comes out
+// Read a chapter and show its block types.
 var chapterReader = new ChapterReader(archive);
-var target = kept.First(e => e.Path.Contains("chapter012"));
-var firstChapter = chapterReader.Read(target);
+var firstChapter = chapterReader.Read(kept[1]);
 
 Console.WriteLine($"\nFirst chapter: {firstChapter.Title ?? "(no title)"}");
 Console.WriteLine($"Blocks: {firstChapter.Content.Count}");
 
-/*
-// Show block types so recogniser output is visible, not just paragraphs.
 foreach (var block in firstChapter.Content.Take(4))
 {
     switch (block)
@@ -77,12 +74,4 @@ foreach (var block in firstChapter.Content.Take(4))
             Console.WriteLine($"\n  [{block.GetType().Name}]");
             break;
     }
-}
-*/
-
-var headings = firstChapter.Content.OfType<Heading>().ToList();
-Console.WriteLine($"Headings found: {headings.Count}");
-foreach (var heading in headings)
-{
-    Console.WriteLine($"\n  [Heading L{heading.Level}] {heading.Text}");
 }
