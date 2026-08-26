@@ -52,11 +52,13 @@ if (dropped.Count > 0)
 
 // Read a chapter and show its block types.
 var chapterReader = new ChapterReader(archive);
-var firstChapter = chapterReader.Read(kept[1]);
+var target = kept.First(e => e.Path.Contains("chapter-9"));
+var firstChapter = chapterReader.Read(target);
 
 Console.WriteLine($"\nFirst chapter: {firstChapter.Title ?? "(no title)"}");
 Console.WriteLine($"Blocks: {firstChapter.Content.Count}");
 
+/*
 foreach (var block in firstChapter.Content.Take(4))
 {
     switch (block)
@@ -75,3 +77,22 @@ foreach (var block in firstChapter.Content.Take(4))
             break;
     }
 }
+*/
+
+var content = firstChapter.Content;
+var breakCount = content.OfType<SceneBreak>().Count();
+Console.WriteLine($"Scene breaks found: {breakCount}");
+
+for (int i = 0; i < content.Count; i++)
+{
+    if (content[i] is not SceneBreak)
+        continue;
+
+    Console.WriteLine($"\n  --- break at block {i} ---");
+    if (i > 0 && content[i - 1] is Paragraph before)
+        Console.WriteLine($"  before: {Truncate(before.Html)}");
+    if (i + 1 < content.Count && content[i + 1] is Paragraph after)
+        Console.WriteLine($"  after:  {Truncate(after.Html)}");
+}
+
+static string Truncate(string s) => s.Length <= 100 ? s : s[..100] + "...";

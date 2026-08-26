@@ -21,6 +21,12 @@ public class ChapterReader
         ["heading"] = 2,
     };
 
+    // Minimal set of chars signifying scene breaks - ambiguous cases like '-' excluded
+        private static readonly HashSet<char> SceneBreakGlyphs =
+    [
+        '✦', '✧', '★', '☆', '❖', '◆', '◇', '•', '·', '∗', '*', '⁂', '†', '‡', '#'
+    ];
+
     public Chapter Read(SpineEntry entry)
     {
         // Locate the content file. A null here is the missing-spine-target case
@@ -42,18 +48,21 @@ public class ChapterReader
         var parser = new HtmlParser();
         var document = parser.ParseDocument(html);
 
-        // Slice one: every <p> becomes Paragraph, in document order. No
-        // filtering or cleanup yet. InnerHtml, not OuterHtml: the Paragraph type
-        // already means "a paragraph", so we store only its contents and let the
-        // renderer supply the <p> wrapper later. The source's own <p class="...">
-        // cruft is dropped for free as a result
+        // Walk block elements in document order, dispatch through recognisers.
         var blocks = new List<Block>();
-        foreach (var element in document.QuerySelectorAll("p, h1, h2, h3, h4, h5, h6"))
+        foreach (var element in document.QuerySelectorAll("p, h1, h2, h3, h4, h5, h6, hr"))
         {
             var imageBlocks = RecogniseImage(element);
             if (imageBlocks is not null)
             {
                 blocks.AddRange(imageBlocks);
+                continue;
+            }
+
+            var sceneBreakBlocks = RecogniseSceneBreak(element);
+            if (sceneBreakBlocks is not null)
+            {
+                blocks.AddRange(sceneBreakBlocks);
                 continue;
             }
 
@@ -133,6 +142,33 @@ public class ChapterReader
             return null;
 
         return new List<Block> { new Heading(level.Value, text) };
+    }
+
+        private static List<Block>? RecogniseSceneBreak(IElement element)
+    {
+        // Signal 1, <hr> 
+        if (element.TagName == "HR")
+            return [new SceneBreak()];
+
+        // Signal 2, glyph-only
+        if (element.TagName != "P")
+            return null;
+
+        var stripped = new string(element.TextContent
+            .Where(c => !char.IsWhiteSpace(c))
+            .ToArray());
+
+        // Empty check, discouts spacing fillers
+        if (stripped.Length == 0)
+            return null;
+
+        foreach (var c in stripped)
+        {
+            if (!SceneBreakGlyphs.Contains(c))
+                return null;
+        }
+
+        return [new SceneBreak()];
     }
 
 }
