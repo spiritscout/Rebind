@@ -27,6 +27,12 @@ public class ChapterReader
         '✦', '✧', '★', '☆', '❖', '◆', '◇', '•', '·', '∗', '*', '⁂', '†', '‡', '#'
     ];
 
+        // Walk into these and splice blocks in
+    private static readonly HashSet<string> TransparentWrappers =
+    [
+        "DIV", "SECTION", "BODY", "ARTICLE", "MAIN", "HGROUP",
+    ];
+
     public Chapter Read(SpineEntry entry)
     {
         // Locate the content file. A null here is the missing-spine-target case
@@ -80,6 +86,50 @@ public class ChapterReader
         // preference is deferred to the Heading recogniser, which can't run until
         // headings are being parsed anyway
         return new Chapter(entry.Title, blocks);
+    }
+
+    // Walks an element's children in order, dispatching each through the
+    // recognisers. Recurses into wrappers so nested content is reached.
+    private static List<Block> WalkNest(IElement parent)
+    {
+        var blocks = new List<Block>();
+
+        foreach (var element in parent.Children)
+        {
+            var imageBlocks = RecogniseImage(element);
+            if (imageBlocks is not null)
+            {
+                blocks.AddRange(imageBlocks);
+                continue;
+            }
+
+            var sceneBreakBlocks = RecogniseSceneBreak(element);
+            if (sceneBreakBlocks is not null)
+            {
+                blocks.AddRange(sceneBreakBlocks);
+                continue;
+            }
+
+            var headingBlocks = RecogniseHeading(element);
+            if (headingBlocks is not null)
+            {
+                blocks.AddRange(headingBlocks);
+                continue;
+            }
+
+            if (element.TagName == "P")
+            {
+                blocks.Add(new Paragraph(element.InnerHtml));
+                continue;
+            }
+
+            if (TransparentWrappers.Contains(element.TagName))
+            {
+                blocks.AddRange(WalkNest(element));
+            }
+        }
+
+        return blocks;
     }
 
     // Recognises an image-only paragraph: one or more <img> and no prose text.
