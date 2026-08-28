@@ -55,32 +55,7 @@ public class ChapterReader
         var document = parser.ParseDocument(html);
 
         // Walk block elements in document order, dispatch through recognisers.
-        var blocks = new List<Block>();
-        foreach (var element in document.QuerySelectorAll("p, h1, h2, h3, h4, h5, h6, hr"))
-        {
-            var imageBlocks = RecogniseImage(element);
-            if (imageBlocks is not null)
-            {
-                blocks.AddRange(imageBlocks);
-                continue;
-            }
-
-            var sceneBreakBlocks = RecogniseSceneBreak(element);
-            if (sceneBreakBlocks is not null)
-            {
-                blocks.AddRange(sceneBreakBlocks);
-                continue;
-            }
-
-            var headingBlocks = RecogniseHeading(element);
-            if (headingBlocks is not null)
-            {
-                blocks.AddRange(headingBlocks);
-                continue;
-            }
-
-            blocks.Add(new Paragraph(element.InnerHtml));
-        }
+        var blocks = WalkNest(document.Body!);
 
         // Nav title used directly for slice one. In-file-heading-vs-nav-title
         // preference is deferred to the Heading recogniser, which can't run until
