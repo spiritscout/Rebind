@@ -52,8 +52,7 @@ if (dropped.Count > 0)
 
 // Read a chapter and show its block types.
 var chapterReader = new ChapterReader(archive);
-var target = kept.First(e => e.Path.Contains("chapter-9"));
-var firstChapter = chapterReader.Read(target);
+var firstChapter = chapterReader.Read(kept[1]);
 
 Console.WriteLine($"\nFirst chapter: {firstChapter.Title ?? "(no title)"}");
 Console.WriteLine($"Blocks: {firstChapter.Content.Count}");
