@@ -30,7 +30,7 @@ public class ChapterReader
         // Walk into these and splice blocks in
     private static readonly HashSet<string> TransparentWrappers =
     [
-        "DIV", "SECTION", "BODY", "ARTICLE", "MAIN", "HGROUP", "BLOCKQUOTE",
+        "DIV", "SECTION", "BODY", "ARTICLE", "MAIN", "HGROUP", "BLOCKQUOTE", "FOOTER",
     ];
 
     public Chapter Read(SpineEntry entry)
