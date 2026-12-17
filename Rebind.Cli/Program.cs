@@ -52,7 +52,7 @@ if (dropped.Count > 0)
 
 // Read a chapter and show its block types.
 var chapterReader = new ChapterReader(archive);
-var target = kept.First(e => e.Path.EndsWith("chapter-117.xhtml"));
+var target = kept.First(e => e.Path.EndsWith("chapter-9.xhtml"));
 var firstChapter = chapterReader.Read(target);
 
 Console.WriteLine($"\nFirst chapter: {firstChapter.Title ?? "(no title)"}");
@@ -79,6 +79,17 @@ foreach (var block in firstChapter.Content.Take(4))
 }
 */
 
+// Blockquote view: each quote and what's inside it.
+var quotes = firstChapter.Content.OfType<BlockQuote>().ToList();
+Console.WriteLine($"Blockquotes found: {quotes.Count}");
+
+foreach (var quote in quotes)
+{
+    Console.WriteLine();
+    PrintBlock(quote, 1);
+}
+
+/*
 var content = firstChapter.Content;
 var breakCount = content.OfType<SceneBreak>().Count();
 Console.WriteLine($"Scene breaks found: {breakCount}");
@@ -94,5 +105,33 @@ for (int i = 0; i < content.Count; i++)
     if (i + 1 < content.Count && content[i + 1] is Paragraph after)
         Console.WriteLine($"  after:  {Truncate(after.Html)}");
 }
+*/
 
 static string Truncate(string s) => s.Length <= 100 ? s : s[..100] + "...";
+
+// Prints a block, indenting a quote's contents one level deeper.
+static void PrintBlock(Block block, int depth)
+{
+    var indent = new string(' ', depth * 2);
+
+    switch (block)
+    {
+        case BlockQuote quote:
+            Console.WriteLine($"{indent}[BlockQuote, {quote.Content.Count} blocks]");
+            foreach (var inner in quote.Content)
+                PrintBlock(inner, depth + 1);
+            break;
+        case Paragraph paragraph:
+            Console.WriteLine($"{indent}[Paragraph] {Truncate(paragraph.Html)}");
+            break;
+        case Heading heading:
+            Console.WriteLine($"{indent}[Heading L{heading.Level}] {heading.Text}");
+            break;
+        case BookImage image:
+            Console.WriteLine($"{indent}[BookImage] {image.Source}");
+            break;
+        default:
+            Console.WriteLine($"{indent}[{block.GetType().Name}]");
+            break;
+    }
+}
