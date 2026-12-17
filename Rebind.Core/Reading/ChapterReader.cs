@@ -97,6 +97,14 @@ public class ChapterReader
                 blocks.Add(new Paragraph(element.InnerHtml));
                 continue;
             }
+            
+            if (element.TagName == "BLOCKQUOTE")
+            {
+                var quoted = WalkNest(element);
+                if (quoted.Count > 0)
+                    blocks.Add(new BlockQuote(quoted));
+                continue;
+            }
 
             if (TransparentWrappers.Contains(element.TagName))
             {
