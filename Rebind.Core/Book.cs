@@ -1,7 +1,7 @@
 namespace Rebind.Core;
 
 public record Book(
-    string Title,
+    string? Title,
     IReadOnlyList<string> Authors,
     string? Language,
     IReadOnlyList<Chapter> Chapters);

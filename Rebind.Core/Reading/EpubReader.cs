@@ -30,7 +30,10 @@ public class EpubReader
         var rootfile = doc.Descendants(ns + "rootfile").First();
         var pathAttribute = rootfile.Attribute("full-path");
 
-        // TODO null check
+        //null check
+        if (pathAttribute is null)
+            throw new InvalidOperationException("Not a valid EPUB: container.xml rootfile has no full-path");
+
         return pathAttribute.Value;
     }
 
