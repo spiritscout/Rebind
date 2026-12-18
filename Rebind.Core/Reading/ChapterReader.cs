@@ -22,7 +22,7 @@ public class ChapterReader
     };
 
     // Minimal set of chars signifying scene breaks - ambiguous cases like '-' excluded
-        private static readonly HashSet<char> SceneBreakGlyphs =
+    private static readonly HashSet<char> SceneBreakGlyphs =
     [
         '✦', '✧', '★', '☆', '❖', '◆', '◇', '•', '·', '∗', '*', '⁂', '†', '‡', '#'
     ];
@@ -35,14 +35,14 @@ public class ChapterReader
 
     public Chapter Read(SpineEntry entry)
     {
-        // Locate the content file. A null here is the missing-spine-target case
-        // the spec flagged (Jekyll chapter-4): a clear error, not a silent crash.
+        // Locate content file - A null here is the missing-spine-target case
+        // flagged earlier (Jekyll chapter-4) - clear error not silent crash.
         var contentEntry = _archive.GetEntry(entry.Path);
         if (contentEntry is null)
             throw new InvalidOperationException($"Content file not found in archive at path: {entry.Path}");
 
-        // Read the markup as a string. StreamReader defaults to UTF-8, which
-        // every specimen so far is; a latent assumption if an exotic one appears.
+        // Read markup as string - StreamReader defaults to UTF-8, which
+        // every specimen so far is - watch for edge cases later
         string html;
         using (var stream = contentEntry.Open())
         using (var streamReader = new StreamReader(stream))
@@ -50,21 +50,19 @@ public class ChapterReader
             html = streamReader.ReadToEnd();
         }
 
-        // First AngleSharp contact: parse the markup into a queryable DOM.
+        // parse markup into queryable DOM.
         var parser = new HtmlParser();
         var document = parser.ParseDocument(html);
 
         // Walk block elements in document order, dispatch through recognisers.
         var blocks = WalkNest(document.Body!);
 
-        // Nav title used directly for slice one. In-file-heading-vs-nav-title
-        // preference is deferred to the Heading recogniser, which can't run until
-        // headings are being parsed anyway
+        // Nav title for now, using in file headings is still in TODO
         return new Chapter(entry.Title, blocks);
     }
 
-    // Walks an element's children in order, dispatching each through the
-    // recognisers. Recurses into wrappers so nested content is reached.
+    // Walks element's children in order through recognisers
+    // wrappers spliced in, blockquotes wrapped 
     private static List<Block> WalkNest(IElement parent)
     {
         var blocks = new List<Block>();
@@ -115,13 +113,12 @@ public class ChapterReader
         return blocks;
     }
 
-    // Recognises an image-only paragraph: one or more <img> and no prose text.
-    // Returns one BookImage per image, or null if this <p> is not image-only,
-    // in which case the caller treats it as an ordinary Paragraph.
-    private static List<Block>? RecogniseImage(IElement p)
+    // Recognises an element holding only imgs, no txt
+    // Runs on any element
+    private static List<Block>? RecogniseImage(IElement element)
     {
-        var images = p.QuerySelectorAll("img");
-        if (images.Length == 0 || !string.IsNullOrWhiteSpace(p.TextContent))
+        var images = element.QuerySelectorAll("img");
+        if (images.Length == 0 || !string.IsNullOrWhiteSpace(element.TextContent))
             return null;
 
         var blocks = new List<Block>();
@@ -134,7 +131,7 @@ public class ChapterReader
         return blocks;
     }
 
-    // Heading text, normalised. TextContent unwraps any inner <a>/<abbr>/ <strong>/<em> to plain text
+    // Heading text  normalised - TextContent unwraps any inner <a>/<abbr>/ <strong>/<em> to plain text
     private static string CleanHeadingText(IElement element)
     {
         var text = element.TextContent.Replace('\u00A0', ' ');
@@ -142,7 +139,7 @@ public class ChapterReader
         return string.Join(" ", parts);
     }
 
-    // Recognises a heading by two signals; a semantic <h1>-<h6> or a <p>, class maps to a level    
+    // Recognises heading by two signals -  semantic <h1>-<h6> or <p>, class maps to a level    
     private static List<Block>? RecogniseHeading(IElement element)
     {
         int? level = null;
@@ -177,7 +174,8 @@ public class ChapterReader
         return new List<Block> { new Heading(level.Value, text) };
     }
 
-        private static List<Block>? RecogniseSceneBreak(IElement element)
+    // recognises scene breaks - by <hr> or paragraph of only scene break glyphs
+    private static List<Block>? RecogniseSceneBreak(IElement element)
     {
         // Signal 1, <hr> 
         if (element.TagName == "HR")
