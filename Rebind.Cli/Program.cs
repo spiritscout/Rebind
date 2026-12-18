@@ -17,6 +17,9 @@ var reader = new EpubReader(archive);
 var epubOpfPath = reader.FindOpfPath();
 Console.WriteLine(epubOpfPath);
 
+var meta = reader.GetMetadata(epubOpfPath);
+Console.WriteLine($"Title: {meta.Title ?? "(none)"} | Authors: {string.Join(", ", meta.Authors)} | Language: {meta.Language ?? "(none)"}");
+
 var readingOrder = reader.GetReadingOrder(epubOpfPath);
 
 var navTitles = reader.GetNavTitles(epubOpfPath);

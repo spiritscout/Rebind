@@ -111,8 +111,23 @@ public class EpubReader
         return navTitles;
     }
 
-    // Loads the OPF and builds the manifest id -> href lookup.
-    // Both public methods need these, so they're built in one place.
+    public BookMetadata GetMetadata(string opfPath)
+    {
+        var (doc, _) = LoadOpf(opfPath);
+
+        // Dublin Core namespace, where the OPF keeps title, creator and language.
+        XNamespace dc = "http://purl.org/dc/elements/1.1/";
+
+        var title = doc.Descendants(dc + "title").FirstOrDefault()?.Value;
+        var authors = doc.Descendants(dc + "creator").Select(e => e.Value).ToList();
+        var language = doc.Descendants(dc + "language").FirstOrDefault()?.Value;
+
+        var metadata = new BookMetadata(title, authors, language);
+        return metadata;
+    }
+
+    // Load OPF and build manifest ID -> href lookup
+    // together in one place since every OPF reading method needs them
     private (XDocument Doc, Dictionary<string, string> IdToHref) LoadOpf(string opfPath)
     {
         var opfEntry = _archive.GetEntry(opfPath);
