@@ -35,6 +35,10 @@ public class HtmlRenderer
         foreach (var chapter in book.Chapters)
         {
             html.AppendLine("<section class=\"chapter\">");
+            foreach (var block in chapter.Content)
+            {
+                RenderBlock(html, block);
+            }
             html.AppendLine("</section>");
         }
 
@@ -43,5 +47,22 @@ public class HtmlRenderer
 
         var page = html.ToString();
         return page;
+    }
+
+    // Appends one block's HTML - paragraph HTML goes in as-is; plain text 
+    private static void RenderBlock(StringBuilder html, Block block)
+    {
+        switch (block)
+        {
+            case Paragraph paragraph:
+                html.AppendLine($"<p>{paragraph.Html}</p>");
+                break;
+            case Heading heading:
+            {
+                var text = WebUtility.HtmlEncode(heading.Text);
+                html.AppendLine($"<h{heading.Level}>{text}</h{heading.Level}>");
+                break;
+            }
+        }
     }
 }
