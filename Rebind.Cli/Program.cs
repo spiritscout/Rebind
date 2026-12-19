@@ -1,5 +1,6 @@
 ﻿using System.IO.Compression;
 using Rebind.Core.Reading;
+using Rebind.Core.Rendering;
 using Rebind.Core;
 
 if (args.Length == 0)
@@ -32,3 +33,9 @@ foreach (var chapter in book.Chapters)
     var title = chapter.Title ?? "(no title)";
     Console.WriteLine($"  {title,-40} {blocks.Count,4} blocks  H{headings} I{images} S{breaks} Q{quotes}");
 }
+
+// Write the page next to EPUB w/ same name & .html extension
+var page = new HtmlRenderer().Render(book);
+var outputPath = Path.ChangeExtension(path, ".html");
+File.WriteAllText(outputPath, page);
+Console.WriteLine($"\nWrote: {outputPath}");
