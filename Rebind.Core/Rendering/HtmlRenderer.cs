@@ -22,6 +22,7 @@ public class HtmlRenderer
         html.AppendLine("<head>");
         html.AppendLine("<meta charset=\"utf-8\">");
         html.AppendLine($"<title>{title}</title>");
+        html.AppendLine("<style>.todo { color: #b00; font-family: monospace; }</style>");
         html.AppendLine("</head>");
         html.AppendLine("<body>");
 
@@ -61,6 +62,12 @@ public class HtmlRenderer
             {
                 var text = WebUtility.HtmlEncode(heading.Text);
                 html.AppendLine($"<h{heading.Level}>{text}</h{heading.Level}>");
+                break;
+            }
+            default:
+            {
+                var name = block.GetType().Name;
+                html.AppendLine($"<p class=\"todo\">[{name} not rendered yet]</p>");
                 break;
             }
         }
