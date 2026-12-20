@@ -38,21 +38,28 @@ public class BookReader
 
         // AO3 downloads sorted by AO3 markup, everything else goes through filter
         List<Chapter> chapters;
+        WorkInfo baseWork;
         if (Ao3Reader.IsAo3(metadata))
+        {
             chapters = _ao3Reader.ReadChapters(entries);
+            baseWork = _ao3Reader.ReadWorkInfo(entries);
+        }
         else
+        {
             chapters = ReadChapters(entries);
+            // Stats for a regular book - calculated word count, chapters as rendered
+            var words = WordCounter.Count(chapters);
+            var chapterCount = $"{chapters.Count}/{chapters.Count}";
+            var stats = new WorkStats(null, null, null, words, chapterCount);
+            baseWork = WorkInfo.Empty;
+        }
 
         // Description is the AO3 summary, or the publisher's blurb for a regular book
         var summary = new List<Block>();
         if (metadata.Description is not null)
             summary = ChapterReader.ReadFragment(metadata.Description);
 
-        // Stats for a regular book - calculated word count, chapters as rendered
-        var words = WordCounter.Count(chapters);
-        var chapterCount = $"{chapters.Count}/{chapters.Count}";
-        var stats = new WorkStats(null, null, null, words, chapterCount);
-        var work = WorkInfo.Empty with { Stats = stats, Summary = summary };
+        var work = baseWork with { Summary = summary };
 
         var book = new Book(metadata.Title, metadata.Authors, metadata.Language, work, chapters);
         return book;
