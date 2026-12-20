@@ -1,0 +1,50 @@
+/* Rebind's own style tweaks, loaded after AO3's stylesheets so they supercede them */
+
+/* AO3 red bar takes its height from nav links, so set independently */
+#header .primary { min-height: 2.25em; }
+
+/* Placeholder for block types not rendered yet */
+.todo { color: #b00; font-family: monospace; }
+
+/* Chapter Index. native <details> dropdown, styled as menu */
+.chapter-index { position: relative; display: inline-block; }
+.chapter-index summary { list-style: none; cursor: pointer; }
+.chapter-index summary::-webkit-details-marker { display: none; }
+
+/* CHANGED: AO3's arrow, pointing down when closed and up when open */
+.chapter-index summary::after { content: " \2193"; }
+.chapter-index[open] summary::after { content: " \2191"; }
+
+.chapter-index ul {
+  position: absolute;
+  right: 0;
+  z-index: 10;
+  margin: 0.25em 0 0;
+  padding: 0.25em 0;
+  min-width: 16em;
+  max-height: 60vh;
+  overflow-y: auto;
+  text-align: left;
+  background: #fff;
+  border: 1px solid #bbb;
+  box-shadow: 1px 1px 5px rgba(0, 0, 0, 0.25);
+}
+
+.chapter-index li { display: block; margin: 0; }
+
+/* Undo AO3's button look for links inside menu.
+   CHANGED: :link and :visited needed to outrank AO3's ".actions a:link" */
+.chapter-index ul a,
+.chapter-index ul a:link,
+.chapter-index ul a:visited {
+  display: block;
+  height: auto;
+  padding: 0.25em 0.75em;
+  background: none;
+  border: 0;
+  box-shadow: none;
+  white-space: normal;
+}
+
+.chapter-index ul a:hover,
+.chapter-index ul a:focus { background: #ddd; color: #900; }
