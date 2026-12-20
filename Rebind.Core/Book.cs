@@ -4,7 +4,35 @@ public record Book(
     string? Title,
     IReadOnlyList<string> Authors,
     string? Language,
+    WorkInfo Work,
     IReadOnlyList<Chapter> Chapters);
+
+// A tag as AO3 shows it; Url is null where there's no AO3 page to link to
+public record Tag(string Name, string? Url);
+
+// AO3's work-level metadata. Empty lists and nulls mean "not known", never a default
+public record WorkInfo(
+    IReadOnlyList<Tag> Ratings,
+    IReadOnlyList<Tag> Warnings,
+    IReadOnlyList<Tag> Categories,
+    IReadOnlyList<Tag> Fandoms,
+    IReadOnlyList<Tag> Relationships,
+    IReadOnlyList<Tag> Characters,
+    IReadOnlyList<Tag> AdditionalTags,
+    WorkStats Stats)
+{
+    // Nothing known yet: where a regular book starts
+    public static WorkInfo Empty { get; } =
+        new([], [], [], [], [], [], [], new WorkStats(null, null, null, null, null));
+}
+
+// AO3's stats line. Dates kept as written; Chapters in AO3's "written/planned" form
+public record WorkStats(
+    string? Published,
+    string? Completed,
+    string? Updated,
+    int? Words,
+    string? Chapters);
 
 public record Chapter(
     string? Title,

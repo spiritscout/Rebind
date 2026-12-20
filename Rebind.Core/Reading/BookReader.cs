@@ -45,7 +45,13 @@ public class BookReader
         // any missing metadata stays null, fallbacks added later
         var metadata = _epubReader.GetMetadata(opfPath);
 
-        var book = new Book(metadata.Title, metadata.Authors, metadata.Language, chapters);
+        // Stats for a regular book - calculated word count, chapters as rendered
+        var words = WordCounter.Count(chapters);
+        var chapterCount = $"{chapters.Count}/{chapters.Count}";
+        var stats = new WorkStats(null, null, null, words, chapterCount);
+        var work = WorkInfo.Empty with { Stats = stats };
+
+        var book = new Book(metadata.Title, metadata.Authors, metadata.Language, work, chapters);
         return book;
     }
 }

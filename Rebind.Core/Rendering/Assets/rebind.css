@@ -8,7 +8,7 @@
 
 /* Chapter Index. native <details> dropdown, styled as menu */
 .chapter-index { position: relative; display: inline-block; }
-.chapter-index summary { list-style: none; cursor: pointer; }
+.chapter-index summary { list-style: none; cursor: pointer; margin: 0.375em auto;}
 .chapter-index summary::-webkit-details-marker { display: none; }
 
 /* CHANGED: AO3's arrow, pointing down when closed and up when open */

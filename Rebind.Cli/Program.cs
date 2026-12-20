@@ -19,6 +19,7 @@ var authors = book.Authors.Count > 0 ? string.Join(", ", book.Authors) : "(none)
 Console.WriteLine($"Title:    {book.Title ?? "(no title)"}");
 Console.WriteLine($"Authors:  {authors}");
 Console.WriteLine($"Language: {book.Language ?? "(none)"}");
+Console.WriteLine($"Words:    {book.Work.Stats.Words}");
 Console.WriteLine($"\nChapters: {book.Chapters.Count}");
 
 // One line/chapter - title, block count, then counts of each non-para type

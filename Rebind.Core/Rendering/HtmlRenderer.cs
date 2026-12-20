@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text;
+using System.Globalization;
 
 namespace Rebind.Core.Rendering;
 
@@ -43,7 +44,8 @@ public class HtmlRenderer
         html.AppendLine("""<div id="inner" class="wrapper">""");
         html.AppendLine("""<div id="main" class="works-show region" role="main">""");
         html.AppendLine("""<div class="work">""");      
-        AppendActions(html, book.Chapters);                
+        AppendActions(html, book.Chapters);   
+        AppendWorkMeta(html, book);             
         html.AppendLine("""<div id="work-skin" class="wrapper">""");  
         html.AppendLine("""<div id="workskin">""");                   
 
@@ -147,6 +149,114 @@ public class HtmlRenderer
         html.AppendLine("""<li><a href="#header">&#8593; Top</a></li>""");
         html.AppendLine("</ul>");
         html.AppendLine("</div>");
+    }
+
+    // AO3's tag box - lang and stats for now
+    private static void AppendWorkMeta(StringBuilder html, Book book)
+    {
+        var work = book.Work;
+
+        html.AppendLine("""<h3 class="landmark heading">Work Header</h3>""");
+        html.AppendLine("""<div class="wrapper">""");
+        html.AppendLine("""<dl class="work meta group">""");
+
+        AppendTagRow(html, "rating", "Rating", "Ratings", work.Ratings, "Not Rated");
+        AppendTagRow(html, "warning", "Archive Warning", "Archive Warnings", work.Warnings, "Creator Chose Not To Use Archive Warnings");
+        AppendTagRow(html, "category", "Category", "Categories", work.Categories, null);
+        AppendTagRow(html, "fandom", "Fandom", "Fandoms", work.Fandoms, "Unspecified Fandom");
+        AppendTagRow(html, "relationship", "Relationship", "Relationships", work.Relationships, null);
+        AppendTagRow(html, "character", "Character", "Characters", work.Characters, null);
+        AppendTagRow(html, "freeform", "Additional Tags", "Additional Tags", work.AdditionalTags, null);
+        AppendLanguage(html, book.Language);
+        AppendStats(html, book.Work.Stats);
+
+        html.AppendLine("</dl>");
+        html.AppendLine("</div>");
+    }
+
+    // Always shown, AO3 requires a lang
+    private static void AppendLanguage(StringBuilder html, string? code)
+    {
+        var name = WebUtility.HtmlEncode(LanguageName(code) ?? "Unknown");
+        html.AppendLine("""<dt class="language">Language:</dt>""");
+        html.AppendLine($"""<dd class="language">{name}</dd>""");
+    }
+
+    // One row of tags, empty rows use fallback if there is one, otherwise left out
+    private static void AppendTagRow(StringBuilder html, string cssClass, string singular, string plural,
+        IReadOnlyList<Tag> tags, string? fallback)
+    {
+        if (tags.Count == 0)
+        {
+            if (fallback is null)
+                return;
+            tags = [new Tag(fallback, null)];
+        }
+
+        var label = tags.Count == 1 ? singular : plural;
+
+        html.AppendLine($"""<dt class="{cssClass} tags">{label}:</dt>""");
+        html.AppendLine($"""<dd class="{cssClass} tags"><ul class="commas">""");
+        foreach (var tag in tags)
+        {
+            html.AppendLine($"<li>{TagLink(tag)}</li>");
+        }
+        html.AppendLine("</ul></dd>");
+    }
+
+    // Tags link to AO3 if we have address
+    private static string TagLink(Tag tag)
+    {
+        var name = WebUtility.HtmlEncode(tag.Name);
+        if (tag.Url is null)
+            return $"""<a class="tag">{name}</a>""";
+
+        var url = WebUtility.HtmlEncode(tag.Url);
+        return $"""<a class="tag" href="{url}">{name}</a>""";
+    }
+
+    // OPF code to an AO3-like name "en-GB" becomes "English" etc
+    private static string? LanguageName(string? code)
+    {
+        if (code is null)
+            return null;
+
+        try
+        {
+            var culture = CultureInfo.GetCultureInfo(code);
+            var language = culture.IsNeutralCulture ? culture : culture.Parent;
+            if (language.Equals(CultureInfo.InvariantCulture))
+                return code;
+            return language.NativeName;
+        }
+        catch (CultureNotFoundException)
+        {
+            return code;
+        }
+    }
+
+    private static void AppendStats(StringBuilder html, WorkStats stats)
+    {
+        var words = stats.Words?.ToString("N0", CultureInfo.InvariantCulture);
+
+        html.AppendLine("""<dt class="stats">Stats:</dt>""");
+        html.AppendLine("""<dd class="stats"><dl class="stats">""");
+        AppendStat(html, "published", "Published", stats.Published);
+        AppendStat(html, "status", "Completed", stats.Completed);
+        AppendStat(html, "status", "Updated", stats.Updated);
+        AppendStat(html, "words", "Words", words);
+        AppendStat(html, "chapters", "Chapters", stats.Chapters);
+        html.AppendLine("</dl></dd>");
+    }
+
+    // One stat, left out if unknown
+    private static void AppendStat(StringBuilder html, string cssClass, string label, string? value)
+    {
+        if (value is null)
+            return;
+
+        var encoded = WebUtility.HtmlEncode(value);
+        html.AppendLine($"""<dt class="{cssClass}">{label}:</dt><dd class="{cssClass}">{encoded}</dd>""");
     }
 
     // Appends one block's HTML - paragraph HTML goes in as-is; plain text is encoded
