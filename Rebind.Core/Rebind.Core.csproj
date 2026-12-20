@@ -11,4 +11,10 @@
     <PackageReference Include="VersOne.Epub" Version="3.3.6" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="Rendering\Assets\*.css;Rendering\Assets\*.png">
+      <LogicalName>Assets/%(Filename)%(Extension)</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+
 </Project>
