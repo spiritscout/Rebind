@@ -49,12 +49,7 @@ public class HtmlRenderer
         html.AppendLine("""<div id="work-skin" class="wrapper">""");  
         html.AppendLine("""<div id="workskin">""");                   
 
-        html.AppendLine($"<h1>{title}</h1>");
-        if (book.Authors.Count > 0)
-        {
-            var authors = WebUtility.HtmlEncode(string.Join(", ", book.Authors));
-            html.AppendLine($"<p class=\"byline\">by {authors}</p>");
-        }
+        AppendPreface(html, title, book);
 
         html.AppendLine("""<div id="chapters">""");                 
         for (var i = 0; i < book.Chapters.Count; i++)                
@@ -204,6 +199,41 @@ public class HtmlRenderer
         html.AppendLine("</ul></dd>");
     }
 
+    // Title and byline. Summary and notes come later
+    private static void AppendPreface(StringBuilder html, string title, Book book)
+    {
+        html.AppendLine("""<div class="preface group">""");
+        html.AppendLine($"""<h2 class="title heading">{title}</h2>""");
+
+        if (book.Authors.Count > 0)
+        {
+            var byline = WebUtility.HtmlEncode(string.Join(", ", book.Authors));
+            html.AppendLine($"""<h3 class="byline heading">{byline}</h3>""");
+        }
+
+        AppendPrefaceModule(html, "summary", "Summary", book.Work.Summary);
+        AppendPrefaceModule(html, "notes", "Notes", book.Work.Notes);
+
+        html.AppendLine("</div>");
+    }
+
+        // AO3's Summary or Notes box, left out when empty
+    private static void AppendPrefaceModule(StringBuilder html, string cssClass, string label, IReadOnlyList<Block> blocks)
+    {
+        if (blocks.Count == 0)
+            return;
+
+        html.AppendLine($"""<div class="{cssClass} module">""");
+        html.AppendLine($"""<h3 class="heading">{label}:</h3>""");
+        html.AppendLine("""<blockquote class="userstuff">""");
+        foreach (var block in blocks)
+        {
+            RenderBlock(html, block);
+        }
+        html.AppendLine("</blockquote>");
+        html.AppendLine("</div>");
+    }
+
     // Tags link to AO3 if we have address
     private static string TagLink(Tag tag)
     {
@@ -273,6 +303,14 @@ public class HtmlRenderer
                 html.AppendLine($"<h{heading.Level}>{text}</h{heading.Level}>");
                 break;
             }
+            case BlockQuote quote:
+                html.AppendLine("<blockquote>");
+                foreach (var inner in quote.Content)
+                {
+                    RenderBlock(html, inner);
+                }
+                html.AppendLine("</blockquote>");
+                break;
             default:
             {
                 var name = block.GetType().Name;

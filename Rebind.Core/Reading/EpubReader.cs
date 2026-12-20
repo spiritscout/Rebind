@@ -122,7 +122,9 @@ public class EpubReader
         var authors = doc.Descendants(dc + "creator").Select(e => e.Value).ToList();
         var language = doc.Descendants(dc + "language").FirstOrDefault()?.Value;
 
-        var metadata = new BookMetadata(title, authors, language);
+        var description = doc.Descendants(dc + "description").FirstOrDefault()?.Value;
+
+        var metadata = new BookMetadata(title, authors, language, description);
         return metadata;
     }
 

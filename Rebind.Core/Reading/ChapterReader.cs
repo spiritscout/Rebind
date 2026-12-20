@@ -61,6 +61,27 @@ public class ChapterReader
         return new Chapter(entry.Title, blocks);
     }
 
+    // Parses loose HTML fragment, like OPF description, into blocks
+    public static List<Block> ReadFragment(string html)
+    {
+        var parser = new HtmlParser();
+        var document = parser.ParseDocument(html);
+        var body = document.Body!;
+
+        // description w/ no text at all
+        if (string.IsNullOrWhiteSpace(body.TextContent))
+            return [];
+
+        // Bare text at the top level is invisible to the walk, so keep it all as one paragraph
+        var hasBareText = body.ChildNodes.Any(node =>
+            node.NodeType == NodeType.Text && !string.IsNullOrWhiteSpace(node.TextContent));
+        if (hasBareText)
+            return [new Paragraph(body.InnerHtml.Trim())];
+
+        var blocks = WalkNest(body);
+        return blocks;
+    }
+
     // Walks element's children in order through recognisers
     // wrappers spliced in, blockquotes wrapped 
     private static List<Block> WalkNest(IElement parent)

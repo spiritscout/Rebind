@@ -45,11 +45,16 @@ public class BookReader
         // any missing metadata stays null, fallbacks added later
         var metadata = _epubReader.GetMetadata(opfPath);
 
+        // Description is the AO3 summary, or the publisher's blurb for a regular book
+        var summary = new List<Block>();
+        if (metadata.Description is not null)
+            summary = ChapterReader.ReadFragment(metadata.Description);
+
         // Stats for a regular book - calculated word count, chapters as rendered
         var words = WordCounter.Count(chapters);
         var chapterCount = $"{chapters.Count}/{chapters.Count}";
         var stats = new WorkStats(null, null, null, words, chapterCount);
-        var work = WorkInfo.Empty with { Stats = stats };
+        var work = WorkInfo.Empty with { Stats = stats, Summary = summary };
 
         var book = new Book(metadata.Title, metadata.Authors, metadata.Language, work, chapters);
         return book;

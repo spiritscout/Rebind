@@ -19,11 +19,13 @@ public record WorkInfo(
     IReadOnlyList<Tag> Relationships,
     IReadOnlyList<Tag> Characters,
     IReadOnlyList<Tag> AdditionalTags,
-    WorkStats Stats)
+    WorkStats Stats,
+    IReadOnlyList<Block> Summary,
+    IReadOnlyList<Block> Notes)
 {
     // Nothing known yet: where a regular book starts
     public static WorkInfo Empty { get; } =
-        new([], [], [], [], [], [], [], new WorkStats(null, null, null, null, null));
+        new([], [], [], [], [], [], [], new WorkStats(null, null, null, null, null), [], []);
 }
 
 // AO3's stats line. Dates kept as written; Chapters in AO3's "written/planned" form
