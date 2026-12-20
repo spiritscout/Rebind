@@ -51,18 +51,10 @@ public class HtmlRenderer
 
         AppendPreface(html, title, book);
 
-        html.AppendLine("""<div id="chapters">""");                 
-        for (var i = 0; i < book.Chapters.Count; i++)                
+        html.AppendLine("""<div id="chapters" role="article">""");
+        for (var i = 0; i < book.Chapters.Count; i++)
         {
-            var chapter = book.Chapters[i];                        
-            var number = i + 1;                                      
-
-            html.AppendLine($"""<div class="chapter" id="chapter-{number}">"""); 
-            foreach (var block in chapter.Content)
-            {
-                RenderBlock(html, block);
-            }
-            html.AppendLine("</div>");                          
+            AppendChapter(html, book.Chapters[i], i + 1);
         }
         html.AppendLine("</div>"); // #chapters                       
 
@@ -217,7 +209,7 @@ public class HtmlRenderer
         html.AppendLine("</div>");
     }
 
-        // AO3's Summary or Notes box, left out when empty
+    // AO3 Summary or Notes box, left out when empty
     private static void AppendPrefaceModule(StringBuilder html, string cssClass, string label, IReadOnlyList<Block> blocks)
     {
         if (blocks.Count == 0)
@@ -232,6 +224,37 @@ public class HtmlRenderer
         }
         html.AppendLine("</blockquote>");
         html.AppendLine("</div>");
+    }
+
+    // One chapter in AO3 layout - title slot, then text
+    private static void AppendChapter(StringBuilder html, Chapter chapter, int number)
+    {
+        var openingIndex = FindOpeningHeading(chapter.Content);
+
+        html.AppendLine($"""<div class="chapter" id="chapter-{number}">""");
+
+        // Title slot. Its top border is the line between chapters
+        html.AppendLine("""<div class="chapter preface group">""");
+        if (openingIndex is int index && chapter.Content[index] is Heading heading)
+        {
+            var title = WebUtility.HtmlEncode(heading.Text);
+            html.AppendLine($"""<h3 class="title"><a href="#chapter-{number}">{title}</a></h3>""");
+        }
+        html.AppendLine("</div>");
+
+        html.AppendLine("""<div class="userstuff module" role="article">""");
+        html.AppendLine("""<h3 class="landmark heading">Chapter Text</h3>""");
+        for (var i = 0; i < chapter.Content.Count; i++)
+        {
+            // Already shown in the title slot
+            if (i == openingIndex)
+                continue;
+
+            RenderBlock(html, chapter.Content[i]);
+        }
+        html.AppendLine("</div>"); // .userstuff
+
+        html.AppendLine("</div>"); // .chapter
     }
 
     // Tags link to AO3 if we have address
@@ -304,6 +327,7 @@ public class HtmlRenderer
                 break;
             }
             case BlockQuote quote:
+            {
                 html.AppendLine("<blockquote>");
                 foreach (var inner in quote.Content)
                 {
@@ -311,6 +335,12 @@ public class HtmlRenderer
                 }
                 html.AppendLine("</blockquote>");
                 break;
+            }
+            case SceneBreak:
+            {
+                html.AppendLine("""<p class="scene-break" role="separator">* * *</p>""");
+                break;
+            }
             default:
             {
                 var name = block.GetType().Name;
@@ -318,5 +348,18 @@ public class HtmlRenderer
                 break;
             }
         }
+    }
+
+    // Position of chapter's opening heading - before text, with only ornament imgs allowed first
+    private static int? FindOpeningHeading(IReadOnlyList<Block> blocks)
+    {
+        for (var i = 0; i < blocks.Count; i++)
+        {
+            if (blocks[i] is Heading)
+                return i;
+            if (blocks[i] is not BookImage)
+                return null;
+        }
+        return null;
     }
 }

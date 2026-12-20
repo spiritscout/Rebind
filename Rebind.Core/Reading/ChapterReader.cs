@@ -81,6 +81,12 @@ public class ChapterReader
         var blocks = WalkNest(body);
         return blocks;
     }
+    // Walks an element parsed elsewhere, like AO3's text div
+    internal static List<Block> ReadElement(IElement element)
+    {
+        var blocks = WalkNest(element);
+        return blocks;
+    }
 
     // Walks element's children in order through recognisers
     // wrappers spliced in, blockquotes wrapped 
@@ -153,7 +159,7 @@ public class ChapterReader
     }
 
     // Heading text  normalised - TextContent unwraps any inner <a>/<abbr>/ <strong>/<em> to plain text
-    private static string CleanHeadingText(IElement element)
+    internal static string CleanHeadingText(IElement element)
     {
         var text = element.TextContent.Replace('\u00A0', ' ');
         var parts = text.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries);

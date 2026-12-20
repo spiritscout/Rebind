@@ -6,12 +6,14 @@ namespace Rebind.Core.Reading;
 public class BookReader
 {
     private readonly EpubReader _epubReader;
+    private readonly Ao3Reader _ao3Reader;
     private readonly ChapterReader _chapterReader;
     private readonly ContentFilter _filter;
 
     public BookReader(ZipArchive archive)
     {
         _epubReader = new EpubReader(archive);
+        _ao3Reader = new Ao3Reader(archive);
         _chapterReader = new ChapterReader(archive);
         _filter = new ContentFilter();
     }
@@ -31,19 +33,15 @@ public class BookReader
             entries.Add(new SpineEntry(filePath, title));
         }
 
-        // drop front and back matter, not needed here
-        var (kept, _) = _filter.Filter(entries);
-
-        // parse each kept file into blocks in reading order
-        // if one chapter fails, book fails, deliberate for now
-        var chapters = new List<Chapter>();
-        foreach (var entry in kept)
-        {
-            chapters.Add(_chapterReader.Read(entry));
-        }
-
         // any missing metadata stays null, fallbacks added later
         var metadata = _epubReader.GetMetadata(opfPath);
+
+        // AO3 downloads sorted by AO3 markup, everything else goes through filter
+        List<Chapter> chapters;
+        if (Ao3Reader.IsAo3(metadata))
+            chapters = _ao3Reader.ReadChapters(entries);
+        else
+            chapters = ReadChapters(entries);
 
         // Description is the AO3 summary, or the publisher's blurb for a regular book
         var summary = new List<Block>();
@@ -58,5 +56,19 @@ public class BookReader
 
         var book = new Book(metadata.Title, metadata.Authors, metadata.Language, work, chapters);
         return book;
+    }
+
+    // Regular books - drop front/back matter, then parse each kept file in reading order
+    private List<Chapter> ReadChapters(List<SpineEntry> entries)
+    {
+        var (kept, _) = _filter.Filter(entries);
+
+        // if one chapter fails, book fails
+        var chapters = new List<Chapter>();
+        foreach (var entry in kept)
+        {
+            chapters.Add(_chapterReader.Read(entry));
+        }
+        return chapters;
     }
 }
