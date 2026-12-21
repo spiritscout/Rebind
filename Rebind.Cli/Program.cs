@@ -21,6 +21,8 @@ Console.WriteLine($"Authors:  {authors}");
 Console.WriteLine($"Language: {book.Language ?? "(none)"}");
 Console.WriteLine($"Words:    {book.Work.Stats.Words}");
 Console.WriteLine($"Summary:  {book.Work.Summary.Count} blocks");
+foreach (var part in book.Work.Series)
+    Console.WriteLine($"Series:   Part {part.Position} of {part.Name}");
 Console.WriteLine($"\nChapters: {book.Chapters.Count}");
 
 // One line/chapter - title, block count, then counts of each non-para type

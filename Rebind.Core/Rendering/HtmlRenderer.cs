@@ -56,7 +56,8 @@ public class HtmlRenderer
         {
             AppendChapter(html, book.Chapters[i], i + 1);
         }
-        html.AppendLine("</div>"); // #chapters                       
+        html.AppendLine("</div>"); // #chapters  
+        AppendAfterword(html, book.Work.EndNotes);                     
 
         html.AppendLine("</div>"); // #workskin                      
         html.AppendLine("</div>"); // #work-skin                     
@@ -155,6 +156,7 @@ public class HtmlRenderer
         AppendTagRow(html, "character", "Character", "Characters", work.Characters, null);
         AppendTagRow(html, "freeform", "Additional Tags", "Additional Tags", work.AdditionalTags, null);
         AppendLanguage(html, book.Language);
+        AppendSeries(html, work.Series);
         AppendStats(html, book.Work.Stats);
 
         html.AppendLine("</dl>");
@@ -167,6 +169,26 @@ public class HtmlRenderer
         var name = WebUtility.HtmlEncode(LanguageName(code) ?? "Unknown");
         html.AppendLine("""<dt class="language">Language:</dt>""");
         html.AppendLine($"""<dd class="language">{name}</dd>""");
+    }
+
+    // Series row, left out when work not in series
+    private static void AppendSeries(StringBuilder html, IReadOnlyList<SeriesPart> series)
+    {
+        if (series.Count == 0)
+            return;
+
+        html.AppendLine("""<dt class="series">Series:</dt>""");
+        html.AppendLine("""<dd class="series">""");
+        foreach (var part in series)
+        {
+            var name = WebUtility.HtmlEncode(part.Name);
+            var link = name;
+            if (part.Url is not null)
+                link = $"""<a href="{WebUtility.HtmlEncode(part.Url)}">{name}</a>""";
+
+            html.AppendLine($"""<span class="series"><span class="position">Part {part.Position} of {link}</span></span>""");
+        }
+        html.AppendLine("</dd>");
     }
 
     // One row of tags, empty rows use fallback if there is one, otherwise left out
@@ -210,12 +232,16 @@ public class HtmlRenderer
     }
 
     // AO3 Summary or Notes box, left out when empty
-    private static void AppendPrefaceModule(StringBuilder html, string cssClass, string label, IReadOnlyList<Block> blocks)
+    private static void AppendPrefaceModule(StringBuilder html, string cssClass, string label, IReadOnlyList<Block> blocks, string? id = null)
     {
         if (blocks.Count == 0)
             return;
 
-        html.AppendLine($"""<div class="{cssClass} module">""");
+        var idAttribute = "";
+        if (id is not null)
+            idAttribute = $" id=\"{id}\"";
+
+        html.AppendLine($"""<div{idAttribute} class="{cssClass} module">""");
         html.AppendLine($"""<h3 class="heading">{label}:</h3>""");
         html.AppendLine("""<blockquote class="userstuff">""");
         foreach (var block in blocks)
@@ -223,6 +249,17 @@ public class HtmlRenderer
             RenderBlock(html, block);
         }
         html.AppendLine("</blockquote>");
+        html.AppendLine("</div>");
+    }
+
+    // AO3 afterword - work end notes
+    private static void AppendAfterword(StringBuilder html, IReadOnlyList<Block> endNotes)
+    {
+        if (endNotes.Count == 0)
+            return;
+
+        html.AppendLine("""<div class="afterword preface group">""");
+        AppendPrefaceModule(html, "end notes", "Notes", endNotes, "work_endnotes");
         html.AppendLine("</div>");
     }
 

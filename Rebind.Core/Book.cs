@@ -10,6 +10,9 @@ public record Book(
 // A tag as AO3 shows it; Url is null where there's no AO3 page to link to
 public record Tag(string Name, string? Url);
 
+// One series a work belongs to: "Part 1 of <series>" - Url is the series page on AO3
+public record SeriesPart(int Position, string Name, string? Url);
+
 // AO3's work-level metadata. Empty lists and nulls mean "not known", never a default
 public record WorkInfo(
     IReadOnlyList<Tag> Ratings,
@@ -21,11 +24,13 @@ public record WorkInfo(
     IReadOnlyList<Tag> AdditionalTags,
     WorkStats Stats,
     IReadOnlyList<Block> Summary,
-    IReadOnlyList<Block> Notes)
+    IReadOnlyList<Block> Notes,
+    IReadOnlyList<SeriesPart> Series,
+    IReadOnlyList<Block> EndNotes)
 {
     // Nothing known yet: where a regular book starts
     public static WorkInfo Empty { get; } =
-        new([], [], [], [], [], [], [], new WorkStats(null, null, null, null, null), [], []);
+        new([], [], [], [], [], [], [], new WorkStats(null, null, null, null, null), [], [], [], []);
 }
 
 // AO3's stats line. Dates kept as written; Chapters in AO3's "written/planned" form

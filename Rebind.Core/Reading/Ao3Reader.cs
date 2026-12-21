@@ -2,6 +2,7 @@ using System.IO.Compression;
 using AngleSharp.Dom;
 using AngleSharp.Html.Parser;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Rebind.Core.Reading;
 
@@ -54,15 +55,55 @@ public class Ao3Reader
         return new Chapter(entry.Title, blocks);
     }
 
-    // Tags from Preface page's tag box - lang, series and stats handled separately
+    // Everything AO3 has outside of chapters - tags, stats, series, notes
     public WorkInfo ReadWorkInfo(IReadOnlyList<SpineEntry> entries)
     {
         var work = WorkInfo.Empty;
 
-        var tagBox = FindTagBox(entries);
-        if (tagBox is null)
-            return work;
+        var tagPage = FindDocument(entries, "dl.tags");
+        if (tagPage is not null)
+            work = ReadTagBox(tagPage.QuerySelector("dl.tags")!, work);
 
+        var titlePage = FindDocument(entries, "div.byline");
+        if (titlePage is not null)
+            work = work with { Notes = ReadLabelledNotes(titlePage.Body!, "Notes") };
+
+        // work end notes
+        var afterword = FindDocument(entries, "#afterword #endnotes");
+        if (afterword is not null)
+            work = work with { EndNotes = ReadLabelledNotes(afterword.Body!, "End Notes") };
+
+        return work;
+    }
+
+    // First spine file containing given markup, like dl.tags for Preface page
+    private IDocument? FindDocument(IReadOnlyList<SpineEntry> entries, string selector)
+    {
+        foreach (var entry in entries)
+        {
+            var document = LoadDocument(entry.Path);
+            if (document.QuerySelector(selector) is not null)
+                return document;
+        }
+        return null;
+    }
+
+    // One row of AO3 tag box - each link is a tag, with AO3 page as Url
+    private static List<Tag> ReadTags(IElement cell)
+    {
+        var tags = new List<Tag>();
+        foreach (var link in cell.QuerySelectorAll("a"))
+        {
+            var name = link.TextContent.Trim();
+            var url = link.GetAttribute("href");
+            tags.Add(new Tag(name, url));
+        }
+        return tags;
+    }
+
+    // Preface page tag box - one dt label and dd cell per row
+    private static WorkInfo ReadTagBox(IElement tagBox, WorkInfo work)
+    {
         foreach (var label in tagBox.QuerySelectorAll("dt"))
         {
             var cell = label.NextElementSibling;
@@ -104,36 +145,13 @@ public class Ao3Reader
                 case "Stats":
                     work = work with { Stats = ReadStats(cell) };
                     break;
+                case "Series":
+                    work = work with { Series = ReadSeries(cell) };
+                    break;
             }
         }
 
         return work;
-    }
-
-    //Preface page is the file with a dl.tags
-    private IElement? FindTagBox(IReadOnlyList<SpineEntry> entries)
-    {
-        foreach (var entry in entries)
-        {
-            var document = LoadDocument(entry.Path);
-            var tagBox = document.QuerySelector("dl.tags");
-            if (tagBox is not null)
-                return tagBox;
-        }
-        return null;
-    }
-
-    // One row of AO3 tag box - each link is a tag, with AO3 page as Url
-    private static List<Tag> ReadTags(IElement cell)
-    {
-        var tags = new List<Tag>();
-        foreach (var link in cell.QuerySelectorAll("a"))
-        {
-            var name = link.TextContent.Trim();
-            var url = link.GetAttribute("href");
-            tags.Add(new Tag(name, url));
-        }
-        return tags;
     }
 
     // AO3 stats cell is plain text, one value per line
@@ -178,6 +196,41 @@ public class Ao3Reader
 
         var stats = new WorkStats(published, completed, updated, words, chapters);
         return stats;
+    }
+
+    // "Part 1 of <a>series</a>", once per series the work is in
+    private static List<SeriesPart> ReadSeries(IElement cell)
+    {
+        var series = new List<SeriesPart>();
+        foreach (var link in cell.QuerySelectorAll("a"))
+        {
+            // position is in text just before link
+            var before = link.PreviousSibling?.TextContent ?? "";
+            var match = Regex.Match(before, @"Part (\d+) of");
+            if (!match.Success)
+                continue;
+
+            var position = int.Parse(match.Groups[1].Value);
+            var name = link.TextContent.Trim();
+            var url = link.GetAttribute("href");
+            series.Add(new SeriesPart(position, name, url));
+        }
+        return series;
+    }
+
+    // AO3 notes are a label paragraph then quote - <p>Notes</p><blockquote class="userstuff">
+    private static List<Block> ReadLabelledNotes(IElement scope, string label)
+    {
+        foreach (var paragraph in scope.QuerySelectorAll("p"))
+        {
+            if (paragraph.TextContent.Trim() != label)
+                continue;
+
+            var quote = paragraph.NextElementSibling;
+            if (quote is not null && quote.TagName == "BLOCKQUOTE")
+                return ChapterReader.ReadElement(quote);
+        }
+        return [];
     }
 
     // Parses one spine file, same way as ChapterReader.Read
