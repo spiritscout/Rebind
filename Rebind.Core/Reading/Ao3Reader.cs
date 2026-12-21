@@ -52,7 +52,26 @@ public class Ao3Reader
         }
 
         blocks.AddRange(ChapterReader.ReadElement(text));
-        return new Chapter(entry.Title, blocks);
+        
+                var chapter = new Chapter(entry.Title, blocks);
+
+        // Summary and notes sit w/ heading, before text
+        var top = document.QuerySelector("div.userstuff1");
+        if (top is not null)
+        {
+            chapter = chapter with
+            {
+                Summary = ReadLabelledNotes(top, "Chapter Summary"),
+                Notes = ReadLabelledNotes(top, "Chapter Notes"),
+            };
+        }
+
+        // End notes have own div after text, id "endnotes" plus ch number
+        var end = document.QuerySelector("[id^='endnotes']");
+        if (end is not null)
+            chapter = chapter with { EndNotes = ReadLabelledNotes(end, "Chapter End Notes") };
+
+        return chapter;
     }
 
     // Everything AO3 has outside of chapters - tags, stats, series, notes

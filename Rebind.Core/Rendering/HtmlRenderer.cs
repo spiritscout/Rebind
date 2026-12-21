@@ -228,13 +228,25 @@ public class HtmlRenderer
         AppendPrefaceModule(html, "summary", "Summary", book.Work.Summary);
         AppendPrefaceModule(html, "notes", "Notes", book.Work.Notes);
 
+        // AO3 points from notes to end notes if there are any
+        string? jump = null;
+        if (book.Work.EndNotes.Count > 0)
+        {
+            var linkText = book.Work.Notes.Count > 0 ? "more notes" : "notes";
+            jump = $"""<p class="jump">(See the end of the work for <a href="#work_endnotes">{linkText}</a>.)</p>""";
+        }
+        
+        AppendPrefaceModule(html, "summary", "Summary", book.Work.Summary);
+        AppendPrefaceModule(html, "notes", "Notes", book.Work.Notes, footer: jump);
+
         html.AppendLine("</div>");
     }
 
     // AO3 Summary or Notes box, left out when empty
-    private static void AppendPrefaceModule(StringBuilder html, string cssClass, string label, IReadOnlyList<Block> blocks, string? id = null)
+    private static void AppendPrefaceModule(StringBuilder html, string cssClass, string label, IReadOnlyList<Block> blocks,
+        string? id = null, string? footer = null)
     {
-        if (blocks.Count == 0)
+        if (blocks.Count == 0 && footer is null)
             return;
 
         var idAttribute = "";
@@ -243,12 +255,20 @@ public class HtmlRenderer
 
         html.AppendLine($"""<div{idAttribute} class="{cssClass} module">""");
         html.AppendLine($"""<h3 class="heading">{label}:</h3>""");
-        html.AppendLine("""<blockquote class="userstuff">""");
-        foreach (var block in blocks)
+
+        if (blocks.Count > 0)
         {
-            RenderBlock(html, block);
+            html.AppendLine("""<blockquote class="userstuff">""");
+            foreach (var block in blocks)
+            {
+                RenderBlock(html, block);
+            }
+            html.AppendLine("</blockquote>");
         }
-        html.AppendLine("</blockquote>");
+
+        if (footer is not null)
+            html.AppendLine(footer);
+
         html.AppendLine("</div>");
     }
 
@@ -277,6 +297,19 @@ public class HtmlRenderer
             var title = WebUtility.HtmlEncode(heading.Text);
             html.AppendLine($"""<h3 class="title"><a href="#chapter-{number}">{title}</a></h3>""");
         }
+
+        // AO3 points from chapter notes to end notes
+        string? jump = null;
+        if (chapter.EndNotes.Count > 0)
+        {
+            // "more notes" when relevant
+            var linkText = chapter.Notes.Count > 0 ? "more notes" : "notes";
+            jump = $"""<p>(See the end of the chapter for <a href="#chapter_{number}_endnotes">{linkText}</a>.)</p>""";
+        }
+
+        AppendPrefaceModule(html, "summary", "Summary", chapter.Summary);
+        AppendPrefaceModule(html, "notes", "Notes", chapter.Notes, footer: jump);
+
         html.AppendLine("</div>");
 
         html.AppendLine("""<div class="userstuff module" role="article">""");
@@ -290,6 +323,14 @@ public class HtmlRenderer
             RenderBlock(html, chapter.Content[i]);
         }
         html.AppendLine("</div>"); // .userstuff
+
+        // End notes get own preface group after text
+        if (chapter.EndNotes.Count > 0)
+        {
+            html.AppendLine("""<div class="chapter preface group">""");
+            AppendPrefaceModule(html, "end notes", "Notes", chapter.EndNotes, $"chapter_{number}_endnotes");
+            html.AppendLine("</div>");
+        }
 
         html.AppendLine("</div>"); // .chapter
     }

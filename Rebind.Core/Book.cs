@@ -43,7 +43,13 @@ public record WorkStats(
 
 public record Chapter(
     string? Title,
-    IReadOnlyList<Block> Content);
+    IReadOnlyList<Block> Content)
+{
+    // AO3's per-chapter extras. Empty for regular books
+    public IReadOnlyList<Block> Summary { get; init; } = [];
+    public IReadOnlyList<Block> Notes { get; init; } = [];
+    public IReadOnlyList<Block> EndNotes { get; init; } = [];
+}
 
 public abstract record Block;
 public record Paragraph(string Html) : Block;
