@@ -56,6 +56,7 @@ public class ChapterReader
 
         // Walk block elements in document order, dispatch through recognisers.
         var blocks = WalkNest(document.Body!);
+        blocks = ResolveImages(blocks, entry.Path);
 
         // Nav title for now, using in file headings is still in TODO
         return new Chapter(entry.Title, blocks);
@@ -86,6 +87,22 @@ public class ChapterReader
     {
         var blocks = WalkNest(element);
         return blocks;
+    }
+
+    // Img srcs are relative to chapter file, so convert to archive paths
+    internal static List<Block> ResolveImages(IReadOnlyList<Block> blocks, string chapterPath)
+    {
+        var resolved = new List<Block>();
+        foreach (var block in blocks)
+        {
+            if (block is BookImage image)
+                resolved.Add(image with { Source = EpubPath.Resolve(chapterPath, image.Source) });
+            else if (block is BlockQuote quote)
+                resolved.Add(quote with { Content = ResolveImages(quote.Content, chapterPath) });
+            else
+                resolved.Add(block);
+        }
+        return resolved;
     }
 
     // Walks element's children in order through recognisers

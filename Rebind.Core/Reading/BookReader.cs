@@ -9,6 +9,7 @@ public class BookReader
     private readonly Ao3Reader _ao3Reader;
     private readonly ChapterReader _chapterReader;
     private readonly ContentFilter _filter;
+    private readonly ImageReader _imageReader;
 
     public BookReader(ZipArchive archive)
     {
@@ -16,6 +17,7 @@ public class BookReader
         _ao3Reader = new Ao3Reader(archive);
         _chapterReader = new ChapterReader(archive);
         _filter = new ContentFilter();
+        _imageReader = new ImageReader(archive);
     }
 
     public Book Read()
@@ -51,7 +53,7 @@ public class BookReader
             var words = WordCounter.Count(chapters);
             var chapterCount = $"{chapters.Count}/{chapters.Count}";
             var stats = new WorkStats(null, null, null, words, chapterCount);
-            baseWork = WorkInfo.Empty;
+            baseWork = WorkInfo.Empty with { Stats = stats };
         }
 
         // Description is the AO3 summary, or the publisher's blurb for a regular book
@@ -61,7 +63,8 @@ public class BookReader
 
         var work = baseWork with { Summary = summary };
 
-        var book = new Book(metadata.Title, metadata.Authors, metadata.Language, work, chapters);
+        var images = _imageReader.Read(chapters);
+        var book = new Book(metadata.Title, metadata.Authors, metadata.Language, work, chapters, images);
         return book;
     }
 

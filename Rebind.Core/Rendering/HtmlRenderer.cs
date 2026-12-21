@@ -18,9 +18,14 @@ public class HtmlRenderer
         ("rebind.css", "all"),
     ];
 
+    // data - URLs for book images by archive path
+    private IReadOnlyDictionary<string, string> _imageUrls = new Dictionary<string, string>();
+
     public string Render(Book book)
     {
         var html = new StringBuilder();
+
+        _imageUrls = BuildImageUrls(book.Images);
 
         // Renderer is a display layer, missing title fallback is here
         var title = WebUtility.HtmlEncode(book.Title ?? "Untitled");
@@ -103,6 +108,17 @@ public class HtmlRenderer
             html.AppendLine(css);
             html.AppendLine("</style>");
         }
+    }
+
+    // Each img as data: URL, the same way the logo is embedded
+    private static Dictionary<string, string> BuildImageUrls(IReadOnlyDictionary<string, ImageAsset> images)
+    {
+        var urls = new Dictionary<string, string>();
+        foreach (var (path, image) in images)
+        {
+            urls[path] = $"data:{image.MediaType};base64,{Convert.ToBase64String(image.Data)}";
+        }
+        return urls;
     }
 
     // Actions row - only controls that work offline - Chapter Index is  native dropdown, no script
@@ -214,7 +230,7 @@ public class HtmlRenderer
     }
 
     // Title and byline. Summary and notes come later
-    private static void AppendPreface(StringBuilder html, string title, Book book)
+    private void AppendPreface(StringBuilder html, string title, Book book)
     {
         html.AppendLine("""<div class="preface group">""");
         html.AppendLine($"""<h2 class="title heading">{title}</h2>""");
@@ -243,7 +259,7 @@ public class HtmlRenderer
     }
 
     // AO3 Summary or Notes box, left out when empty
-    private static void AppendPrefaceModule(StringBuilder html, string cssClass, string label, IReadOnlyList<Block> blocks,
+    private void AppendPrefaceModule(StringBuilder html, string cssClass, string label, IReadOnlyList<Block> blocks,
         string? id = null, string? footer = null)
     {
         if (blocks.Count == 0 && footer is null)
@@ -273,7 +289,7 @@ public class HtmlRenderer
     }
 
     // AO3 afterword - work end notes
-    private static void AppendAfterword(StringBuilder html, IReadOnlyList<Block> endNotes)
+    private void AppendAfterword(StringBuilder html, IReadOnlyList<Block> endNotes)
     {
         if (endNotes.Count == 0)
             return;
@@ -284,7 +300,7 @@ public class HtmlRenderer
     }
 
     // One chapter in AO3 layout - title slot, then text
-    private static void AppendChapter(StringBuilder html, Chapter chapter, int number)
+    private void AppendChapter(StringBuilder html, Chapter chapter, int number)
     {
         var openingIndex = FindOpeningHeading(chapter.Content);
 
@@ -391,7 +407,7 @@ public class HtmlRenderer
     }
 
     // Appends one block's HTML - paragraph HTML goes in as-is; plain text is encoded
-    private static void RenderBlock(StringBuilder html, Block block)
+    private void RenderBlock(StringBuilder html, Block block)
     {
         switch (block)
         {
@@ -417,6 +433,20 @@ public class HtmlRenderer
             case SceneBreak:
             {
                 html.AppendLine("""<p class="scene-break" role="separator">* * *</p>""");
+                break;
+            }
+            case BookImage image:
+            {
+                var alt = image.Alt ?? "";
+                if (alt == "image")
+                    alt = "";
+
+                // Embedded if loaded file, otherwise src as written
+                var src = WebUtility.HtmlEncode(image.Source);
+                if (_imageUrls.TryGetValue(image.Source, out var dataUrl))
+                    src = dataUrl;
+
+                html.AppendLine($"""<p class="book-image"><img src="{src}" alt="{WebUtility.HtmlEncode(alt)}"></p>""");
                 break;
             }
             default:

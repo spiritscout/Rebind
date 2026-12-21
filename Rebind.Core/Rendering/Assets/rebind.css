@@ -9,6 +9,9 @@
 /* Scene breaks, drawn the way AO3 writers usually do*/
 .scene-break { text-align: center; }
 
+/* Standalone images, centred as publisher had them */
+.book-image { text-align: center; }
+
 /* Chapter Index. native <details> dropdown, styled as menu */
 .chapter-index { position: relative; display: inline-block; }
 .chapter-index summary { list-style: none; cursor: pointer; margin: 0.375em auto;}

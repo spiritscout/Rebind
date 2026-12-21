@@ -21,6 +21,10 @@ Console.WriteLine($"Authors:  {authors}");
 Console.WriteLine($"Language: {book.Language ?? "(none)"}");
 Console.WriteLine($"Words:    {book.Work.Stats.Words}");
 Console.WriteLine($"Summary:  {book.Work.Summary.Count} blocks");
+
+var imageBytes = book.Images.Values.Sum(image => image.Data.Length);
+Console.WriteLine($"Images:   {book.Images.Count} files, {imageBytes / 1024} KB");
+
 foreach (var part in book.Work.Series)
     Console.WriteLine($"Series:   Part {part.Position} of {part.Name}");
 Console.WriteLine($"\nChapters: {book.Chapters.Count}");
@@ -37,6 +41,8 @@ foreach (var chapter in book.Chapters)
     var title = chapter.Title ?? "(no title)";
     Console.WriteLine($"  {title,-40} {blocks.Count,4} blocks  H{headings} I{images} S{breaks} Q{quotes}");
 }
+
+
 
 // Write the page next to EPUB w/ same name & .html extension
 var page = new HtmlRenderer().Render(book);

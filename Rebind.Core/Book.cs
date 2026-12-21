@@ -5,10 +5,14 @@ public record Book(
     IReadOnlyList<string> Authors,
     string? Language,
     WorkInfo Work,
-    IReadOnlyList<Chapter> Chapters);
+    IReadOnlyList<Chapter> Chapters,
+    IReadOnlyDictionary<string, ImageAsset> Images);
 
 // A tag as AO3 shows it; Url is null where there's no AO3 page to link to
 public record Tag(string Name, string? Url);
+
+// Img file from EPUB, held once
+public record ImageAsset(byte[] Data, string MediaType);
 
 // One series a work belongs to: "Part 1 of <series>" - Url is the series page on AO3
 public record SeriesPart(int Position, string Name, string? Url);
