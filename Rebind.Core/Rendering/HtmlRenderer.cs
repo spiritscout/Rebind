@@ -310,6 +310,12 @@ public class HtmlRenderer
         html.AppendLine("""<div class="chapter preface group">""");
         if (openingIndex is int index && chapter.Content[index] is Heading heading)
         {
+            // Ornaments before title stay above it, as in the book
+            for (var i = 0; i < index; i++)
+            {
+                RenderBlock(html, chapter.Content[i]);
+            }
+
             var title = WebUtility.HtmlEncode(heading.Text);
             html.AppendLine($"""<h3 class="title"><a href="#chapter-{number}">{title}</a></h3>""");
         }
@@ -333,7 +339,7 @@ public class HtmlRenderer
         for (var i = 0; i < chapter.Content.Count; i++)
         {
             // Already shown in the title slot
-            if (i == openingIndex)
+            if (i <= openingIndex)
                 continue;
 
             RenderBlock(html, chapter.Content[i]);
