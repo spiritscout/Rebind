@@ -1,6 +1,5 @@
 using System.IO.Compression;
 using AngleSharp.Dom;
-using AngleSharp.Html.Parser;
 using System.Globalization;
 using System.Text.RegularExpressions;
 
@@ -28,7 +27,7 @@ public class Ao3Reader
         var chapters = new List<Chapter>();
         foreach (var entry in entries)
         {
-            var document = LoadDocument(entry.Path);
+            var document = XhtmlDocument.Load(_archive, entry.Path);
             var text = document.QuerySelector("div.userstuff2");
             if (text is null)
                 continue;
@@ -100,7 +99,7 @@ public class Ao3Reader
     {
         foreach (var entry in entries)
         {
-            var document = LoadDocument(entry.Path);
+            var document = XhtmlDocument.Load(_archive, entry.Path);
             if (document.QuerySelector(selector) is not null)
                 return document;
         }
@@ -252,22 +251,5 @@ public class Ao3Reader
         return [];
     }
 
-    // Parses one spine file, same way as ChapterReader.Read
-    private IDocument LoadDocument(string path)
-    {
-        var zipEntry = _archive.GetEntry(path);
-        if (zipEntry is null)
-            throw new InvalidOperationException($"Content file not found in archive at path: {path}");
 
-        string html;
-        using (var stream = zipEntry.Open())
-        using (var streamReader = new StreamReader(stream))
-        {
-            html = streamReader.ReadToEnd();
-        }
-
-        var parser = new HtmlParser();
-        var document = parser.ParseDocument(html);
-        return document;
-    }
 }

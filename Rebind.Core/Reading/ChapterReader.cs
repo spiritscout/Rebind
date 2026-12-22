@@ -1,5 +1,4 @@
 using System.IO.Compression;
-using AngleSharp.Html.Parser;
 using AngleSharp.Dom;
 
 namespace Rebind.Core.Reading;
@@ -35,38 +34,21 @@ public class ChapterReader
 
     public Chapter Read(SpineEntry entry)
     {
-        // Locate content file - A null here is the missing-spine-target case
-        // flagged earlier (Jekyll chapter-4) - clear error not silent crash.
-        var contentEntry = _archive.GetEntry(entry.Path);
-        if (contentEntry is null)
-            throw new InvalidOperationException($"Content file not found in archive at path: {entry.Path}");
-
-        // Read markup as string - StreamReader defaults to UTF-8, which
-        // every specimen so far is - watch for edge cases later
-        string html;
-        using (var stream = contentEntry.Open())
-        using (var streamReader = new StreamReader(stream))
-        {
-            html = streamReader.ReadToEnd();
-        }
-
-        // parse markup into queryable DOM.
-        var parser = new HtmlParser();
-        var document = parser.ParseDocument(html);
+        // Reads & parses file, w/ XHTML's self-closing tags made safe for HTML parser
+        var document = XhtmlDocument.Load(_archive, entry.Path);
 
         // Walk block elements in document order, dispatch through recognisers.
         var blocks = WalkNest(document.Body!);
         blocks = ResolveImages(blocks, entry.Path);
 
-        // Nav title for now, using in file headings is still in TODO
+        // Nav title labels chapter index, in file headings stay in respective blocks
         return new Chapter(entry.Title, blocks);
     }
 
     // Parses loose HTML fragment, like OPF description, into blocks
     public static List<Block> ReadFragment(string html)
     {
-        var parser = new HtmlParser();
-        var document = parser.ParseDocument(html);
+        var document = XhtmlDocument.Parse(html);
         var body = document.Body!;
 
         // description w/ no text at all
@@ -82,6 +64,7 @@ public class ChapterReader
         var blocks = WalkNest(body);
         return blocks;
     }
+    
     // Walks an element parsed elsewhere, like AO3's text div
     internal static List<Block> ReadElement(IElement element)
     {
