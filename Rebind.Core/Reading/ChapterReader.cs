@@ -42,7 +42,7 @@ public class ChapterReader
         blocks = ResolveImages(blocks, entry.Path);
 
         // Nav title labels chapter index, in file headings stay in respective blocks
-        return new Chapter(entry.Title, blocks);
+        return new Chapter(entry.Title, blocks) { SourcePath = entry.Path };
     }
 
     // Parses loose HTML fragment, like OPF description, into blocks
@@ -89,55 +89,89 @@ public class ChapterReader
     }
 
     // Walks element's children in order through recognisers
-    // wrappers spliced in, blockquotes wrapped 
+    // wrappers spliced in, blockquotes wrapped, ids of skipped elements carried to the next block
     private static List<Block> WalkNest(IElement parent)
     {
         var blocks = new List<Block>();
+        var pendingIds = new List<string>();
 
         foreach (var element in parent.Children)
         {
             var imageBlocks = RecogniseImage(element);
             if (imageBlocks is not null)
             {
-                blocks.AddRange(imageBlocks);
+                AddBlocks(blocks, WithElementId(imageBlocks, element), pendingIds);
                 continue;
             }
 
             var sceneBreakBlocks = RecogniseSceneBreak(element);
             if (sceneBreakBlocks is not null)
             {
-                blocks.AddRange(sceneBreakBlocks);
+                AddBlocks(blocks, WithElementId(sceneBreakBlocks, element), pendingIds);
                 continue;
             }
 
             var headingBlocks = RecogniseHeading(element);
             if (headingBlocks is not null)
             {
-                blocks.AddRange(headingBlocks);
+                AddBlocks(blocks, WithElementId(headingBlocks, element), pendingIds);
                 continue;
             }
 
             if (element.TagName == "P")
             {
-                blocks.Add(new Paragraph(element.InnerHtml));
+                AddBlocks(blocks, WithElementId([new Paragraph(element.InnerHtml)], element), pendingIds);
                 continue;
             }
-            
+
             if (element.TagName == "BLOCKQUOTE")
             {
                 var quoted = WalkNest(element);
                 if (quoted.Count > 0)
-                    blocks.Add(new BlockQuote(quoted));
+                    AddBlocks(blocks, WithElementId([new BlockQuote(quoted)], element), pendingIds);
                 continue;
             }
 
             if (TransparentWrappers.Contains(element.TagName))
             {
-                blocks.AddRange(WalkNest(element));
+                // A wrapper's id belongs to the first block inside it
+                if (!string.IsNullOrEmpty(element.Id))
+                    pendingIds.Add(element.Id);
+
+                AddBlocks(blocks, WalkNest(element), pendingIds);
+                continue;
             }
+
+            // Anything else is skipped, but its id waits for the next block (mostly empty anchors)
+            if (!string.IsNullOrEmpty(element.Id))
+                pendingIds.Add(element.Id);
         }
 
         return blocks;
+    }
+
+    // element id goes on first block made from it
+    private static List<Block> WithElementId(List<Block> blocks, IElement element)
+    {
+        if (blocks.Count == 0 || string.IsNullOrEmpty(element.Id))
+            return blocks;
+
+        blocks[0] = blocks[0] with { Ids = [.. blocks[0].Ids, element.Id] };
+        return blocks;
+    }
+
+    // Adds new blocks, giving the first one any ids left by elements skipped
+    private static void AddBlocks(List<Block> blocks, List<Block> added, List<string> pendingIds)
+    {
+        if (added.Count == 0)
+            return;
+
+        if (pendingIds.Count > 0)
+        {
+            added[0] = added[0] with { Ids = [.. pendingIds, .. added[0].Ids] };
+            pendingIds.Clear();
+        }
+        blocks.AddRange(added);
     }
 
     // Recognises an element holding only imgs, no txt

@@ -52,7 +52,7 @@ public class Ao3Reader
 
         blocks.AddRange(ChapterReader.ReadElement(text));
         
-                var chapter = new Chapter(entry.Title, blocks);
+        var chapter = new Chapter(entry.Title, blocks) { SourcePath = entry.Path };
 
         // Summary and notes sit w/ heading, before text
         var top = document.QuerySelector("div.userstuff1");

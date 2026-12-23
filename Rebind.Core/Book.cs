@@ -53,9 +53,16 @@ public record Chapter(
     public IReadOnlyList<Block> Summary { get; init; } = [];
     public IReadOnlyList<Block> Notes { get; init; } = [];
     public IReadOnlyList<Block> EndNotes { get; init; } = [];
+    // The spine file this chapter was read from, so links naming that file can find it
+    public string? SourcePath { get; init; }
 }
 
-public abstract record Block;
+// Every block can carry the ids that pointed at it in the EPUB, so links can still find it
+public abstract record Block
+{
+    public IReadOnlyList<string> Ids { get; init; } = [];
+}
+
 public record Paragraph(string Html) : Block;
 public record Heading(int Level, string Text) : Block;
 public record SceneBreak : Block;

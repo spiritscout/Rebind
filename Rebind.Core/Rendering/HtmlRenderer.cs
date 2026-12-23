@@ -317,7 +317,7 @@ public class HtmlRenderer
             }
 
             var title = WebUtility.HtmlEncode(heading.Text);
-            html.AppendLine($"""<h3 class="title"><a href="#chapter-{number}">{title}</a></h3>""");
+            html.AppendLine($"""<h3 class="title"{IdAttribute(heading)}>{ExtraIdAnchors(heading)}<a href="#chapter-{number}">{title}</a></h3>""");
         }
 
         // AO3 points from chapter notes to end notes
@@ -415,20 +415,23 @@ public class HtmlRenderer
     // Appends one block's HTML - paragraph HTML goes in as-is; plain text is encoded
     private void RenderBlock(StringBuilder html, Block block)
     {
+        var id = IdAttribute(block);
+        var extra = ExtraIdAnchors(block);
+
         switch (block)
         {
             case Paragraph paragraph:
-                html.AppendLine($"<p>{paragraph.Html}</p>");
+                html.AppendLine($"<p{id}>{extra}{paragraph.Html}</p>");
                 break;
             case Heading heading:
             {
                 var text = WebUtility.HtmlEncode(heading.Text);
-                html.AppendLine($"<h{heading.Level}>{text}</h{heading.Level}>");
+                html.AppendLine($"<h{heading.Level}{id}>{extra}{text}</h{heading.Level}>");
                 break;
             }
             case BlockQuote quote:
             {
-                html.AppendLine("<blockquote>");
+                html.AppendLine($"<blockquote{id}>{extra}");
                 foreach (var inner in quote.Content)
                 {
                     RenderBlock(html, inner);
@@ -438,30 +441,50 @@ public class HtmlRenderer
             }
             case SceneBreak:
             {
-                html.AppendLine("""<p class="scene-break" role="separator">* * *</p>""");
+                html.AppendLine($"""<p class="scene-break" role="separator"{id}>{extra}* * *</p>""");
                 break;
             }
             case BookImage image:
             {
+                // An alt of just "image" tells a screen reader nothing, so treat it as decorative
                 var alt = image.Alt ?? "";
                 if (alt == "image")
                     alt = "";
 
-                // Embedded if loaded file, otherwise src as written
+                // Embedded if we loaded the file, otherwise the src as written (a web address, say)
                 var src = WebUtility.HtmlEncode(image.Source);
                 if (_imageUrls.TryGetValue(image.Source, out var dataUrl))
                     src = dataUrl;
 
-                html.AppendLine($"""<p class="book-image"><img src="{src}" alt="{WebUtility.HtmlEncode(alt)}"></p>""");
+                html.AppendLine($"""<p class="book-image"{id}>{extra}<img src="{src}" alt="{WebUtility.HtmlEncode(alt)}"></p>""");
                 break;
             }
             default:
             {
                 var name = block.GetType().Name;
-                html.AppendLine($"<p class=\"todo\">[{name} not rendered yet]</p>");
+                html.AppendLine($"<p class=\"todo\"{id}>[{name} not rendered yet]</p>");
                 break;
             }
         }
+    }
+
+    // block's first id, as an attribute for its element
+    private static string IdAttribute(Block block)
+    {
+        if (block.Ids.Count == 0)
+            return "";
+        return $" id=\"{WebUtility.HtmlEncode(block.Ids[0])}\"";
+    }
+
+    // Any further ids as empty spans at the block's start, so every link target exists
+    private static string ExtraIdAnchors(Block block)
+    {
+        var anchors = new StringBuilder();
+        foreach (var id in block.Ids.Skip(1))
+        {
+            anchors.Append($"<span id=\"{WebUtility.HtmlEncode(id)}\"></span>");
+        }
+        return anchors.ToString();
     }
 
     // Position of chapter's opening heading - before text, with only ornament imgs allowed first

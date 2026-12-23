@@ -56,6 +56,9 @@ public class BookReader
             baseWork = WorkInfo.Empty with { Stats = stats };
         }
 
+        // The book's own ids and links, made to work within one page
+        chapters = new LinkResolver(chapters).Resolve();
+
         // Description is the AO3 summary, or the publisher's blurb for a regular book
         var summary = new List<Block>();
         if (metadata.Description is not null)
