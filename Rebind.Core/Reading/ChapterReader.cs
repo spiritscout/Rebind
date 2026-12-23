@@ -14,10 +14,22 @@ public class ChapterReader
 
     private static readonly Dictionary<string, int> HeadingClassLevels = new()
     {
+        // Part pages
         ["pt"] = 1,
+        ["part-num"] = 1,
+        ["part-title"] = 1,
+
+        // Chapters & other page titles
         ["ct"] = 2,
         ["chapter-title"] = 2,
         ["heading"] = 2,
+        ["chap-num"] = 2,
+        ["chap-title"] = 2,
+        ["fm-title1"] = 2,
+
+        // Subheadings within a page
+        ["h1"] = 3,
+        ["aph"] = 3,
     };
 
     // Minimal set of chars signifying scene breaks - ambiguous cases like '-' excluded

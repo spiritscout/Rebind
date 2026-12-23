@@ -22,6 +22,9 @@ public class HtmlRenderer
     // An image's src inside paragraph HTML, in three parts: before path, path, closing quote
     private static readonly Regex InlineImageSrc = new(@"(<img\b[^>]*?\ssrc="")([^""]*)("")");
 
+    // A heading line that's only a number, e.g. "1", "XII", "3."
+    private static readonly Regex BareNumber = new(@"^(\d+|[IVXLCDM]+)\.?$");
+
     // data - URLs for book images by archive path
     private IReadOnlyDictionary<string, string> _imageUrls = new Dictionary<string, string>();
 
@@ -154,7 +157,7 @@ public class HtmlRenderer
         for (var i = 0; i < chapters.Count; i++)
         {
             var number = i + 1;
-            var label = WebUtility.HtmlEncode(chapters[i].Title ?? "Untitled");
+            var label = WebUtility.HtmlEncode(ChapterLabel(chapters[i]));
             html.AppendLine($"""<li><a href="#chapter-{number}">{number}. {label}</a></li>""");
         }
 
@@ -162,6 +165,26 @@ public class HtmlRenderer
         html.AppendLine("</details>");
         html.AppendLine("</li>");
         html.AppendLine("</ul>");
+    }
+
+    // Chapter Index label - title's lines w/out bare numbers ("1" / "East" gives "East"), else the nav title
+    private static string ChapterLabel(Chapter chapter)
+    {
+        if (FindTitle(chapter.Content) is (int start, int end))
+        {
+            var lines = new List<string>();
+            for (var i = start; i <= end; i++)
+            {
+                var text = ((Heading)chapter.Content[i]).Text;
+                if (!BareNumber.IsMatch(text))
+                    lines.Add(text);
+            }
+
+            if (lines.Count > 0)
+                return string.Join(": ", lines);
+        }
+
+        return chapter.Title ?? "Untitled";
     }
 
     // AO3's row under the work - only ↑ Top works offline
@@ -261,9 +284,6 @@ public class HtmlRenderer
             html.AppendLine($"""<h3 class="byline heading">{byline}</h3>""");
         }
 
-        AppendPrefaceModule(html, "summary", "Summary", book.Work.Summary);
-        AppendPrefaceModule(html, "notes", "Notes", book.Work.Notes);
-
         // AO3 points from notes to end notes if there are any
         string? jump = null;
         if (book.Work.EndNotes.Count > 0)
@@ -322,22 +342,31 @@ public class HtmlRenderer
     // One chapter in AO3 layout - title slot, then text
     private void AppendChapter(StringBuilder html, Chapter chapter, int number)
     {
-        var openingIndex = FindOpeningHeading(chapter.Content);
+        var titleSpan = FindTitle(chapter.Content);
+        var lastTitleIndex = titleSpan?.End;
 
         html.AppendLine($"""<div class="chapter" id="chapter-{number}">""");
 
         // Title slot. Its top border is the line between chapters
         html.AppendLine("""<div class="chapter preface group">""");
-        if (openingIndex is int index && chapter.Content[index] is Heading heading)
+        if (titleSpan is (int start, int end))
         {
             // Ornaments before title stay above it, as in the book
-            for (var i = 0; i < index; i++)
+            for (var i = 0; i < start; i++)
             {
                 RenderBlock(html, chapter.Content[i]);
             }
 
+            var heading = (Heading)chapter.Content[start];
             var title = WebUtility.HtmlEncode(heading.Text);
-            html.AppendLine($"""<h3 class="title"{IdAttribute(heading)}>{ExtraIdAnchors(heading)}<a href="#chapter-{number}">{title}</a></h3>""");
+            var anchors = ExtraIdAnchors(heading);
+            if (end > start)
+            {
+                var subtitle = (Heading)chapter.Content[end];
+                title += "<br>" + WebUtility.HtmlEncode(subtitle.Text);
+                anchors += IdAnchors(subtitle.Ids);
+            }
+            html.AppendLine($"""<h3 class="title"{IdAttribute(heading)}>{anchors}<a href="#chapter-{number}">{title}</a></h3>""");
         }
 
         // AO3 points from chapter notes to end notes
@@ -359,7 +388,7 @@ public class HtmlRenderer
         for (var i = 0; i < chapter.Content.Count; i++)
         {
             // Already shown in the title slot
-            if (i <= openingIndex)
+            if (i <= lastTitleIndex)
                 continue;
 
             RenderBlock(html, chapter.Content[i]);
@@ -496,11 +525,17 @@ public class HtmlRenderer
         return $" id=\"{WebUtility.HtmlEncode(block.Ids[0])}\"";
     }
 
-    // Any further ids as empty spans at the block's start, so every link target exists
+    // Any further ids as empty spans at block start, so every link target exists
     private static string ExtraIdAnchors(Block block)
     {
+        return IdAnchors(block.Ids.Skip(1));
+    }
+
+    // Empty spans that exist only to be link targets
+    private static string IdAnchors(IEnumerable<string> ids)
+    {
         var anchors = new StringBuilder();
-        foreach (var id in block.Ids.Skip(1))
+        foreach (var id in ids)
         {
             anchors.Append($"<span id=\"{WebUtility.HtmlEncode(id)}\"></span>");
         }
@@ -518,5 +553,21 @@ public class HtmlRenderer
                 return null;
         }
         return null;
+    }
+
+    // how a chapter's title sits - opening heading, plus a same-level heading straight after it
+    // null if chapter doesn't open with a heading
+    private static (int Start, int End)? FindTitle(IReadOnlyList<Block> blocks)
+    {
+        var start = FindOpeningHeading(blocks);
+        if (start is null)
+            return null;
+
+        var end = start.Value;
+        if (end + 1 < blocks.Count && blocks[end] is Heading opening
+            && blocks[end + 1] is Heading next && next.Level == opening.Level)
+            end++;
+
+        return (start.Value, end);
     }
 }
