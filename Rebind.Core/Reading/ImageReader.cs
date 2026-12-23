@@ -1,10 +1,14 @@
 using System.IO.Compression;
+using System.Text.RegularExpressions;
 
 namespace Rebind.Core.Reading;
 
 // Loads img files a book uses, once each, keyed by archive path
 public class ImageReader
 {
+    // The src of an image inside paragraph HTML, as AngleSharp writes it
+    private static readonly Regex InlineImageSrc = new(@"<img\b[^>]*?\ssrc=""([^""]*)""");
+
     private readonly ZipArchive _archive;
 
     public ImageReader(ZipArchive archive)
@@ -27,17 +31,33 @@ public class ImageReader
     {
         foreach (var block in blocks)
         {
-            if (block is BookImage image && !images.ContainsKey(image.Source))
+            if (block is BookImage image)
             {
-                var asset = Load(image.Source);
-                if (asset is not null)
-                    images.Add(image.Source, asset);
+                AddImage(image.Source, images);
+            }
+            else if (block is Paragraph paragraph)
+            {
+                foreach (Match match in InlineImageSrc.Matches(paragraph.Html))
+                {
+                    AddImage(match.Groups[1].Value, images);
+                }
             }
             else if (block is BlockQuote quote)
             {
                 Collect(quote.Content, images);
             }
         }
+    }
+
+    // Loads a file the first time its path turns up - in table for later uses
+    private void AddImage(string path, Dictionary<string, ImageAsset> images)
+    {
+        if (images.ContainsKey(path))
+            return;
+
+        var asset = Load(path);
+        if (asset is not null)
+            images.Add(path, asset);
     }
 
     // Null for web addresses, missing files or unknown types - renderer falls back to alt text

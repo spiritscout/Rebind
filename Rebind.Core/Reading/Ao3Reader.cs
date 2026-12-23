@@ -50,7 +50,7 @@ public class Ao3Reader
                 blocks.Add(new Heading(2, headingText));
         }
 
-        blocks.AddRange(ChapterReader.ReadElement(text));
+        blocks.AddRange(ChapterReader.ResolveImages(ChapterReader.ReadElement(text), entry.Path));
         
         var chapter = new Chapter(entry.Title, blocks) { SourcePath = entry.Path };
 

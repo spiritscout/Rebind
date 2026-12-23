@@ -82,10 +82,25 @@ public class ChapterReader
                 resolved.Add(image with { Source = EpubPath.Resolve(chapterPath, image.Source) });
             else if (block is BlockQuote quote)
                 resolved.Add(quote with { Content = ResolveImages(quote.Content, chapterPath) });
+            else if (block is Paragraph paragraph && paragraph.Html.Contains("<img"))
+                resolved.Add(paragraph with { Html = ResolveInlineImages(paragraph.Html, chapterPath) });
             else
                 resolved.Add(block);
         }
         return resolved;
+    }
+
+    // Imgs inside sentences keep their src in paragraph HTML
+    private static string ResolveInlineImages(string html, string chapterPath)
+    {
+        var body = XhtmlDocument.Parse(html).Body!;
+        foreach (var img in body.QuerySelectorAll("img"))
+        {
+            var src = img.GetAttribute("src");
+            if (src is not null)
+                img.SetAttribute("src", EpubPath.Resolve(chapterPath, src));
+        }
+        return body.InnerHtml;
     }
 
     // Walks element's children in order through recognisers

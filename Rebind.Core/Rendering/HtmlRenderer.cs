@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 namespace Rebind.Core.Rendering;
 
@@ -17,6 +18,9 @@ public class HtmlRenderer
         ("7_site_print_.css", "print"),
         ("rebind.css", "all"),
     ];
+
+    // An image's src inside paragraph HTML, in three parts: before path, path, closing quote
+    private static readonly Regex InlineImageSrc = new(@"(<img\b[^>]*?\ssrc="")([^""]*)("")");
 
     // data - URLs for book images by archive path
     private IReadOnlyDictionary<string, string> _imageUrls = new Dictionary<string, string>();
@@ -119,6 +123,22 @@ public class HtmlRenderer
             urls[path] = $"data:{image.MediaType};base64,{Convert.ToBase64String(image.Data)}";
         }
         return urls;
+    }
+
+    // Imgs inside a sentence get their data - URL, same as standalone ones
+    private string EmbedInlineImages(string html)
+    {
+        if (!html.Contains("<img"))
+            return html;
+
+        return InlineImageSrc.Replace(html, match =>
+        {
+            var path = match.Groups[2].Value;
+            if (!_imageUrls.TryGetValue(path, out var dataUrl))
+                return match.Value;
+
+            return match.Groups[1].Value + dataUrl + match.Groups[3].Value;
+        });
     }
 
     // Actions row - only controls that work offline - Chapter Index is  native dropdown, no script
@@ -421,7 +441,7 @@ public class HtmlRenderer
         switch (block)
         {
             case Paragraph paragraph:
-                html.AppendLine($"<p{id}>{extra}{paragraph.Html}</p>");
+                html.AppendLine($"<p{id}>{extra}{EmbedInlineImages(paragraph.Html)}</p>");
                 break;
             case Heading heading:
             {
