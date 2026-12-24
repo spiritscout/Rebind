@@ -24,7 +24,9 @@ public class ChapterReader
         ["chapter-title"] = 2,
         ["heading"] = 2,
         ["chap-num"] = 2,
+        ["chap-numa"] = 2,
         ["chap-title"] = 2,
+        ["fm-title"] = 2,
         ["fm-title1"] = 2,
 
         // Subheadings within a page

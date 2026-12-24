@@ -55,6 +55,9 @@ public record Chapter(
     public IReadOnlyList<Block> EndNotes { get; init; } = [];
     // The spine file this chapter was read from, so links naming that file can find it
     public string? SourcePath { get; init; }
+
+    // A nav-less file carrying on the section before it is shown straight after initial & not in index
+    public bool IsContinuation { get; init; }
 }
 
 // Every block can carry the ids that pointed at it in the EPUB, so links can still find it

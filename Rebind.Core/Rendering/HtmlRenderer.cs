@@ -154,11 +154,19 @@ public class HtmlRenderer
         html.AppendLine("""<summary class="action">Chapter Index</summary>""");
         html.AppendLine("""<ul class="expandable secondary">""");
 
-        // The book's own chapter numbers if it prints any, else numbered by pos
-        var labels = chapters.Select(ChapterLabel).ToList();
+        // Continuations sit under the section before them, so they get no entry of their own
+        var listed = new List<(int Number, Chapter Chapter)>();
+        for (var i = 0; i < chapters.Count; i++)
+        {
+            if (!chapters[i].IsContinuation)
+                listed.Add((i + 1, chapters[i]));
+        }
+
+        // The book's own chapter numbers if it prints any, otherwise numbered by position in the list
+        var labels = listed.Select(item => ChapterLabel(item.Chapter)).ToList();
         var hasPrintedNumbers = labels.Any(label => label.Number is not null);
 
-        for (var i = 0; i < chapters.Count; i++)
+        for (var i = 0; i < listed.Count; i++)
         {
             var (printed, text) = labels[i];
 
@@ -170,7 +178,7 @@ public class HtmlRenderer
             else
                 entry = text;
 
-            html.AppendLine($"""<li><a href="#chapter-{i + 1}">{WebUtility.HtmlEncode(entry)}</a></li>""");
+            html.AppendLine($"""<li><a href="#chapter-{listed[i].Number}">{WebUtility.HtmlEncode(entry)}</a></li>""");
         }
 
         html.AppendLine("</ul>");
@@ -360,43 +368,48 @@ public class HtmlRenderer
         var titleSpan = FindTitle(chapter.Content);
         var lastTitleIndex = titleSpan?.End;
 
-        html.AppendLine($"""<div class="chapter" id="chapter-{number}">""");
+        var chapterClass = chapter.IsContinuation ? "chapter continuation" : "chapter";
+        html.AppendLine($"""<div class="{chapterClass}" id="chapter-{number}">""");
 
-        // Title slot. Its top border is the line between chapters
-        html.AppendLine("""<div class="chapter preface group">""");
-        if (titleSpan is (int start, int end))
+        // A continuation carries straight on from the section before it: no divider, no title
+        if (!chapter.IsContinuation)
         {
-            // Ornaments before title stay above it, as in the book
-            for (var i = 0; i < start; i++)
+            // Title slot - top border is line between chapters
+            html.AppendLine("""<div class="chapter preface group">""");
+            if (titleSpan is (int start, int end))
             {
-                RenderBlock(html, chapter.Content[i]);
+                // Ornaments before title stay above it, as in book
+                for (var i = 0; i < start; i++)
+                {
+                    RenderBlock(html, chapter.Content[i]);
+                }
+
+                var heading = (Heading)chapter.Content[start];
+                var title = WebUtility.HtmlEncode(heading.Text);
+                var anchors = ExtraIdAnchors(heading);
+                if (end > start)
+                {
+                    var subtitle = (Heading)chapter.Content[end];
+                    title += "<br>" + WebUtility.HtmlEncode(subtitle.Text);
+                    anchors += IdAnchors(subtitle.Ids);
+                }
+                html.AppendLine($"""<h3 class="title"{IdAttribute(heading)}>{anchors}<a href="#chapter-{number}">{title}</a></h3>""");
             }
 
-            var heading = (Heading)chapter.Content[start];
-            var title = WebUtility.HtmlEncode(heading.Text);
-            var anchors = ExtraIdAnchors(heading);
-            if (end > start)
+            // AO3 points from chapter notes to end notes
+            string? jump = null;
+            if (chapter.EndNotes.Count > 0)
             {
-                var subtitle = (Heading)chapter.Content[end];
-                title += "<br>" + WebUtility.HtmlEncode(subtitle.Text);
-                anchors += IdAnchors(subtitle.Ids);
+                // "more notes" when relevant
+                var linkText = chapter.Notes.Count > 0 ? "more notes" : "notes";
+                jump = $"""<p>(See the end of the chapter for <a href="#chapter_{number}_endnotes">{linkText}</a>.)</p>""";
             }
-            html.AppendLine($"""<h3 class="title"{IdAttribute(heading)}>{anchors}<a href="#chapter-{number}">{title}</a></h3>""");
+
+            AppendPrefaceModule(html, "summary", "Summary", chapter.Summary);
+            AppendPrefaceModule(html, "notes", "Notes", chapter.Notes, footer: jump);
+
+            html.AppendLine("</div>");
         }
-
-        // AO3 points from chapter notes to end notes
-        string? jump = null;
-        if (chapter.EndNotes.Count > 0)
-        {
-            // "more notes" when relevant
-            var linkText = chapter.Notes.Count > 0 ? "more notes" : "notes";
-            jump = $"""<p>(See the end of the chapter for <a href="#chapter_{number}_endnotes">{linkText}</a>.)</p>""";
-        }
-
-        AppendPrefaceModule(html, "summary", "Summary", chapter.Summary);
-        AppendPrefaceModule(html, "notes", "Notes", chapter.Notes, footer: jump);
-
-        html.AppendLine("</div>");
 
         html.AppendLine("""<div class="userstuff module" role="article">""");
         html.AppendLine("""<h3 class="landmark heading">Chapter Text</h3>""");

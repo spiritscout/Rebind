@@ -11,6 +11,7 @@ public class ContentFilter
         "also by",
         "about the author",
         "colophon",
+        "copyright",
         "uncopyright",
     ];
 
@@ -21,7 +22,6 @@ public class ContentFilter
         "cover",
         "title page",
         "titlepage",
-        "copyright",
         "contents",
         "imprint",
         "praise for",
@@ -35,10 +35,14 @@ public class ContentFilter
         var kept = new List<SpineEntry>();
         var dropped = new List<SpineEntry>();
 
-        // Everything before this index is a front-matter candidate.
-        // With no block detection, the whole list is candidate
-        var frontRegionEnd = FindBlockStart(entries) ?? entries.Count;
+        // Everything before this index could be front-matter - up to the chapter block or past
+        // opening run of front matter, whichever is further
+        var blockStart = FindBlockStart(entries);
+        var frontRegionEnd = blockStart is null
+            ? entries.Count
+            : Math.Max(blockStart.Value, LeadingFrontMatterEnd(entries));
 
+        
         for (int i = 0; i < entries.Count; i++)
         {
             var entry = entries[i];
@@ -63,6 +67,22 @@ public class ContentFilter
     private static bool IsAlwaysSkipped(SpineEntry entry) => MatchesAny(entry, AlwaysSkip);
 
     private static bool IsFrontMatter(SpineEntry entry) => MatchesAny(entry, FrontMatterSkip);
+
+    // Where the opening run of front matter ends - the first titled entry that isn't front matter
+    // Catches books whose file numbering fools block detection
+    private static int LeadingFrontMatterEnd(List<SpineEntry> entries)
+    {
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            if (entry.Title is null)
+                continue;
+
+            if (!IsFrontMatter(entry) && !IsAlwaysSkipped(entry))
+                return i;
+        }
+        return entries.Count;
+    }
 
     // Word-boundary matching, so "cover" doesn't match "discover" or "recovery".
     // Strictly more conservative than Contains: it can only reduce what matches,

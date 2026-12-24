@@ -51,7 +51,9 @@ public class BookReader
             chapters = ReadChapters(entries);
             // Stats for a regular book - calculated word count, chapters as rendered
             var words = WordCounter.Count(chapters);
-            var chapterCount = $"{chapters.Count}/{chapters.Count}";
+            // Chapters as listed - continuations are part of section before them
+            var sections = chapters.Count(chapter => !chapter.IsContinuation);
+            var chapterCount = $"{sections}/{sections}";
             var stats = new WorkStats(null, null, null, words, chapterCount);
             baseWork = WorkInfo.Empty with { Stats = stats };
         }
@@ -71,17 +73,45 @@ public class BookReader
         return book;
     }
 
-    // Regular books - drop front/back matter, then parse each kept file in reading order
+    // Regular books - drop front and back matter, then parse each kept file in reading order
+    // nav-less file is its own section if opens with heading, otherwise carries on section before it
     private List<Chapter> ReadChapters(List<SpineEntry> entries)
     {
         var (kept, _) = _filter.Filter(entries);
+        var keptEntries = new HashSet<SpineEntry>(kept);
 
-        // if one chapter fails, book fails
+        // if one chapter fails, book fails, deliberate for now
         var chapters = new List<Chapter>();
-        foreach (var entry in kept)
+        var previousKept = false;
+        foreach (var entry in entries)
         {
-            chapters.Add(_chapterReader.Read(entry));
+            if (entry.Title is not null)
+            {
+                previousKept = keptEntries.Contains(entry);
+                if (previousKept)
+                    chapters.Add(_chapterReader.Read(entry));
+                continue;
+            }
+
+            // Nav-less - section of its own, more of a kept section, or more of a dropped one
+            var chapter = _chapterReader.Read(entry);
+            if (OpensWithHeading(chapter))
+            {
+                chapters.Add(chapter);
+                previousKept = true;
+            }
+            else if (previousKept)
+            {
+                chapters.Add(chapter with { IsContinuation = true });
+            }
         }
         return chapters;
+    }
+
+    // Opens w/ heading, allowing ornament images before it, like renderer's title slot
+    private static bool OpensWithHeading(Chapter chapter)
+    {
+        var first = chapter.Content.FirstOrDefault(block => block is not BookImage);
+        return first is Heading;
     }
 }

@@ -12,6 +12,8 @@
 /* Standalone images, centred as publisher had them */
 .book-image { text-align: center; }
 
+.userstuff p:not(.book-image) img { height: 1em; width: auto; vertical-align: middle; }
+
 /* Two-line chapter titles need room for each line's underline */
 div.preface h3.title { line-height: 1.4; }
 
