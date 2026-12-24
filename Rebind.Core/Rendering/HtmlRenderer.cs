@@ -154,11 +154,23 @@ public class HtmlRenderer
         html.AppendLine("""<summary class="action">Chapter Index</summary>""");
         html.AppendLine("""<ul class="expandable secondary">""");
 
+        // The book's own chapter numbers if it prints any, else numbered by pos
+        var labels = chapters.Select(ChapterLabel).ToList();
+        var hasPrintedNumbers = labels.Any(label => label.Number is not null);
+
         for (var i = 0; i < chapters.Count; i++)
         {
-            var number = i + 1;
-            var label = WebUtility.HtmlEncode(ChapterLabel(chapters[i]));
-            html.AppendLine($"""<li><a href="#chapter-{number}">{number}. {label}</a></li>""");
+            var (printed, text) = labels[i];
+
+            string entry;
+            if (!hasPrintedNumbers)
+                entry = $"{i + 1}. {text}";
+            else if (printed is not null)
+                entry = $"{printed}. {text}";
+            else
+                entry = text;
+
+            html.AppendLine($"""<li><a href="#chapter-{i + 1}">{WebUtility.HtmlEncode(entry)}</a></li>""");
         }
 
         html.AppendLine("</ul>");
@@ -168,23 +180,26 @@ public class HtmlRenderer
     }
 
     // Chapter Index label - title's lines w/out bare numbers ("1" / "East" gives "East"), else the nav title
-    private static string ChapterLabel(Chapter chapter)
+    private static (string? Number, string Text) ChapterLabel(Chapter chapter)
     {
         if (FindTitle(chapter.Content) is (int start, int end))
         {
+            string? number = null;
             var lines = new List<string>();
             for (var i = start; i <= end; i++)
             {
                 var text = ((Heading)chapter.Content[i]).Text;
-                if (!BareNumber.IsMatch(text))
+                if (BareNumber.IsMatch(text))
+                    number ??= text.TrimEnd('.');
+                else
                     lines.Add(text);
             }
 
             if (lines.Count > 0)
-                return string.Join(": ", lines);
+                return (number, string.Join(": ", lines));
         }
 
-        return chapter.Title ?? "Untitled";
+        return (null, chapter.Title ?? "Untitled");
     }
 
     // AO3's row under the work - only ↑ Top works offline
